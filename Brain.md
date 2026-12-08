@@ -7,7 +7,7 @@
 ## 1. Tổng Quan & Mục Tiêu Thiết Kế
 - **Thể loại**: 3D 2v2 Volleyball Spectator & Simulation (4 AI tự thi đấu qua Behavior Tree).
 - **Thiết bị mục tiêu**: Android Honor X50 (màn hình AMOLED tỷ lệ dọc/ngang, cảm ứng chạm 44px+, GPU Adreno/tối ưu WebGL).
-- **UI/HUD Philosophy**: Tối giản tuyệt đối — không chữ rác, không thẻ thừa che sân. Chỉ giữ bảng điểm thu gọn, hiển thị tốc độ bóng nhỏ gọn (`km/h`), nút camera, replay, âm thanh, và **icon Quyển Sách** chứa toàn bộ tính năng/luật/chỉ số theo phiên bản.
+- **UI/HUD Philosophy**: Tối giản tuyệt đối — không chữ rác, không thẻ thừa che sân. Bảng điểm thu gọn động theo tên/màu đội, chỉ số tốc độ `km/h` chiếu 3D gắn trực tiếp theo trái banh (60fps), thanh Replay thu gọn sát mép dưới không che giữa sân, nút camera, replay, âm thanh, **Cúp Giải Đấu 10 Đội** và **icon Quyển Sách** chứa toàn bộ tính năng/luật/chỉ số theo phiên bản.
 
 ---
 
@@ -32,8 +32,8 @@
 
 ## 3. Luật Bóng Chuyền 2v2 Quốc Tế Đang Áp Dụng
 1. **Thể thức trận đấu**:
-   - Đấu **2 hiệp chính** (thắng 1 hiệp khi đạt **8 điểm**, cách biệt tối thiểu **2 điểm**; ví dụ 8–6, 9–7, tối đa 12 điểm nếu kéo dài).
-   - Nếu hòa **1–1** sau 2 hiệp chính → Tự động đấu **Hiệp Quyết Thắng (Set 3 Tie-break)** chạm 8 điểm (cách 2) để phân định thắng thua rõ ràng.
+   - **Đấu Nhanh (`QUICK_MATCH_RULES`)**: Đấu **2 hiệp chính** (chạm **8 điểm**, cách biệt tối thiểu **2 điểm**, tối đa **12 điểm**); hòa 1–1 đấu Set 3 Tie-break chạm 8 điểm.
+   - **Giải Đấu Vô Địch 10 Đội (`TOURNAMENT_MATCH_RULES`)**: Chọn 1 trong 4 hạng đặc điểm (`Tân binh`, `Có kinh nghiệm`, `Chuyên nghiệp`, `Thiên tài` — 10 đội đồng hạng đấu với nhau). Mỗi hiệp chạm **15 điểm** (cách biệt 2 điểm, kéo dài tối đa **21 điểm**, thắng 2/3 hiệp). Nhánh đấu loại trực tiếp 4 giai đoạn: Vòng 1 (10 đội · 5 trận) → Tứ Kết (5 đội · 2 trận + 1 đội dư đặc cách vào Bán Kết) → Bán Kết (3 đội · 1 trận + 1 đội dư đặc cách vào Chung Kết) → Chung Kết tranh Cúp. Đội thắng nghỉ ngơi trong khi chuyển cặp đấu khác; hỗ trợ tự động chuyển trận hoặc xem nhanh `1x / 1.5x / 2x`.
 2. **Tính điểm Rally Point**: Mọi pha bóng kết thúc đều có điểm cho đội thắng pha và quyền giao bóng.
 3. **Giới hạn 3 lần chạm & Luật Chống Chạm Kép (Double Contact)**:
    - Mỗi đội được tối đa **3 lần chạm** trước khi đưa bóng qua lưới.
@@ -101,10 +101,11 @@ Xóa bỏ lối chỉ số tĩnh; cả 4 AI giờ có **hệ thống 4 cấp b�
 ---
 
 ## 6. Hệ Thống Replay, Khán Giả 3D, Âm Thanh Thực Tế & Mô Hình
-- **Replay Ring Buffer 260 Frames Đồng Bộ Hoàn Hảo**:
+- **Replay Ring Buffer 260 Frames & Tốc Độ Chuẩn Xác (v4.2)**:
   - Lưu 260 frames (~4.3 giây ở 60Hz), đồng thời ghi trọn **frame chạm cuối cùng** ngay trước `captureHighlight` trong `awardPoint` để không bị cắt mất khoảnh khắc bóng chạm sàn/lưới.
-  - Mỗi snapshot nhân vật lưu đầy đủ: `x, y, z`, `yaw`, `pose`, `poseTimer`, `animPhase`, `landingTimer`, `horizSpeed`, `velY`, `diveDirX`, `diveDirZ`.
-  - Nội suy đầy đủ `poseTimer`, `animPhase`, `landingTimer` và góc ngắn nhất `atan2(sin, cos)` cho `yaw`, đồng thời truyền `dt * playbackSpeed` vào `updateCharacterPose` để động tác khớp tay/chân và nhún tiếp đất mượt khớp đúng tốc độ slow-motion.
+  - Đồng bộ `bb.ball.speedKmh = sp` ngay tại thời điểm vung tay ở mọi cú đánh (`serve`, `set`, `spike`, `bump`, `block`) và tách `lastHeroStrikeKmh` / `lastShotSpeedByTeam` khỏi `peakSpeedThisRally` để nhãn tốc độ `Replay` phản ánh **đúng pha bóng ghi điểm cuối cùng** (tránh lỗi đập `94 km/h` nhưng replay lấy nhầm cú đánh `114 km/h` từ đầu rally).
+  - Giao diện `REPLAY` thu gọn thành 1 dải mảnh đặt sát trên thanh điều khiển dưới cùng (kèm thanh tiến trình 2px), giữ 100% tầm nhìn giữa sân.
+  - **Chỉ số `km/h` gắn liền với trái banh**: Chiếu tọa độ 3D `(ball.pos.x, ball.pos.y + 0.34, ball.pos.z)` qua `camera.project` mỗi khung hình để cập nhật trực tiếp DOM overlay theo bóng ở 60fps.
 - **Nhân vật 3D Đa Khớp Poly Cao, Vật Lý Cân Nặng & Nhảy Kép**: Nâng cấp lên hệ xương đầy đủ (`pelvis -> waist -> torso -> neck -> headGroup`, 4 khớp tay `clavicle -> arm -> forearm -> hand`, 3 khớp chân `thigh -> shin -> foot`) với hình khối poly mịn. Tách riêng 2 animation **Nhảy Tại Chỗ (`jump_windup`)** và **Nhảy Chạy Đà (`jump_approach`)**, cân bằng quán tính ngang trên không theo hệ số cân nặng (`getBodyWeightFactor`), lực cản khí động (`exp(-1.65*dt)`), và khóa biên giới hạn sân ngăn AI nhảy văng khỏi sân.
 - **Khán Giả 3D & Âm Thanh Thực Tế (`Web Audio DSP + Real Impact Sample`)**:
   - Hơn 120 khán giả 3D (`InstancedMesh`) trên khán đài Bắc/Nam.
@@ -122,6 +123,9 @@ Xóa bỏ lối chỉ số tĩnh; cả 4 AI giờ có **hệ thống 4 cấp b�
 ---
 
 ## 7. Ghi Chú Sửa Lỗi Quan Trọng (Context Memory)
+- **Phiên bản 4.2 · Giải Đấu Vô Địch 10 Đội, Km/h Bám Bóng & Sửa Chuẩn Replay**:
+  + Xây dựng chế độ Giải Đấu 10 đội (`src/game/tournament.ts`, `src/components/TournamentModal.tsx`) theo 4 đặc điểm (`Tân binh` → `Thiên tài`, ví dụ *Thiên tài vs Thiên tài*), thể thức 15 điểm (cách 2, tối đa 21, 3 hiệp), loại trực tiếp 4 vòng kèm đặc cách nghỉ ngơi cho đội dư ở vòng lẻ, tự động hoán đổi màu áo/tên/chỉ số rig 3D từng đội.
+  + Chuyển `km/h` từ header sang bám trực tiếp theo bóng 3D ở 60fps (`emitBallScreenPosition`), thu gọn thanh `REPLAY` xuống sát mép dưới không che sân, và sửa lỗi sai lệch tốc độ giữa pha đập thực (`94`) và nhãn Replay (`114`) bằng `lastHeroStrikeKmh` + cập nhật `bb.ball.speedKmh = sp` tức thì khi tiếp xúc bóng.
 - **Phiên bản 4.1 · Nâng Cấp Âm Thanh Nhà Thi Đấu DSP, File Mẫu Va Chạm Sàn & Phân Loại Lực Chạm Thật**:
   + Xây dựng Master Bus qua `DynamicsCompressorNode`, Stereo Panning (`StereoPannerNode`) và `ConvolverNode` (~0.55s) chống rè loa điện thoại.
   + Tích hợp 3 lát cắt chuẩn từ `/assets/aistudio/tieng_danh_bong_chuyen-www_tiengdong_com_dba729d0.mp3` dành **riêng cho va chạm sàn lực trung bình & mạnh (`playFloorBounce`)**, tách bạch hoàn toàn với âm tay chạm bóng trên không (`playSpike` / `playSet` khi bỏ nhỏ).
@@ -162,6 +166,8 @@ Xóa bỏ lối chỉ số tĩnh; cả 4 AI giờ có **hệ thống 4 cấp b�
 - `/src/game/vfx.ts`: Hiệu ứng vệt bóng, sóng xung kích đập mạnh, hạt bụi trượt sân.
 - `/src/game/replaySystem.ts`: Ghi và phát lại pha bóng ấn tượng.
 - `/src/game/VolleyballEngine.ts`: Vòng lặp Three.js, trọng tài luật quốc tế, camera & state.
-- `/src/components/GameHUD.tsx`: HUD tối ưu Honor X50 (tốc độ bóng, tỉ số, điều khiển).
+- `/src/game/tournament.ts`: Khởi tạo 10 đội, phân hạng 4 cấp bậc và điều phối nhánh đấu loại trực tiếp kèm đội dư đặc cách.
+- `/src/components/GameHUD.tsx`: HUD tối ưu Honor X50 (tốc độ `km/h` bám bóng, tỉ số động, Replay gọn mép dưới, điều khiển).
+- `/src/components/TournamentModal.tsx`: Giao diện chọn 4 đặc điểm giải đấu & bảng nhánh đấu trực tiếp 10 đội.
 - `/src/components/GameBookModal.tsx`: Modal Quyển Sách (phiên bản tính năng, luật, chỉ số AI).
 - `/public/assets/aistudio/tieng_danh_bong_chuyen-www_tiengdong_com_dba729d0.mp3`: File âm thanh mẫu va chạm bóng dùng cho cú đập chạm sàn trung bình/mạnh.

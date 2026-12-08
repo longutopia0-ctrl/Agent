@@ -102,8 +102,23 @@ export const GameBookModal: React.FC<GameBookModalProps> = ({
             <div className="space-y-4">
               <div className="space-y-1.5 border-b border-slate-800 pb-3">
                 <div className="flex items-center justify-between text-white">
-                  <span className="font-bold text-amber-300">Phiên bản 4.1 · Âm Thanh Nhà Thi Đấu DSP, File Mẫu Va Chạm Sàn &amp; Phân Tầng Lực Thật</span>
+                  <span className="font-bold text-amber-300">Phiên bản 4.2 · Giải Đấu Vô Địch 10 Đội, Km/h Bám Bóng &amp; Replay Chuẩn Tốc Độ</span>
                   <span className="font-mono-num text-[11px] text-emerald-400 font-semibold">Hiện tại</span>
+                </div>
+                <p>
+                  <strong>Giải Đấu Vô Địch 10 Đội theo 4 Đặc Điểm:</strong> Chọn hạng giải (<code className="text-amber-300">Tân binh</code>, <code className="text-amber-300">Có kinh nghiệm</code>, <code className="text-amber-300">Chuyên nghiệp</code>, <code className="text-amber-300">Thiên tài</code> — ví dụ <em>Thiên tài vs Thiên tài</em>) để 10 đội khác nhau tranh cúp loại trực tiếp 4 giai đoạn (Vòng 1 → Tứ Kết → Bán Kết → Chung Kết), đội thắng nghỉ ngơi chuyển cặp khác, đội dư ở vòng lẻ được đặc cách vào thẳng vòng trong.
+                </p>
+                <p>
+                  <strong>Luật Giải Đấu Thực Tế &amp; Tỷ Số Kéo Dài:</strong> Thi đấu 3 hiệp thắng 2, mỗi hiệp chạm <code className="text-amber-300">15 điểm</code> (cách biệt 2 điểm, kéo dài tối đa <code className="text-amber-300">21 điểm</code>) kèm tùy chọn tốc độ xem <code className="text-amber-300">1x / 1.5x / 2x</code>.
+                </p>
+                <p>
+                  <strong>Km/h Gắn Liền Bóng &amp; Sửa Chuẩn Tốc Độ Replay:</strong> Xóa khung <code className="text-amber-300">km/h</code> cố định trên góc trên, chiếu tọa độ 3D bóng theo thời gian thực để số <code className="text-amber-300">km/h</code> bám ngay trên trái banh ở 60fps; đồng thời sửa lỗi <code className="text-amber-300">Replay</code> lấy nhầm đỉnh tốc độ cũ trong rally (ví dụ đập 94 nhưng nhảy 114) và thu gọn thanh Replay xuống sát mép dưới không che sân đấu.
+                </p>
+              </div>
+
+              <div className="space-y-1.5 border-b border-slate-800 pb-3">
+                <div className="flex items-center justify-between text-white">
+                  <span className="font-bold text-sky-300">Phiên bản 4.1 · Âm Thanh Nhà Thi Đấu DSP, File Mẫu Va Chạm Sàn &amp; Phân Tầng Lực Thật</span>
                 </div>
                 <p>
                   <strong>Master Bus, Stereo Pan &amp; Reverb Nhà Thi Đấu:</strong> Toàn bộ hiệu ứng đi qua <code className="text-amber-300">DynamicsCompressorNode</code> chống rè/clipping trên loa điện thoại, <code className="text-amber-300">StereoPannerNode</code> theo vị trí bóng trên sân và <code className="text-amber-300">ConvolverNode</code> tạo vang nhà thi đấu tự nhiên (~0.55s).
@@ -320,9 +335,10 @@ export const GameBookModal: React.FC<GameBookModalProps> = ({
           {tab === 'rules' && (
             <div className="space-y-3">
               <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
-                <div className="mb-1 font-bold text-white">Thể thức 2 Hiệp · Chạm 8 Điểm &amp; Luân Phiên Giao Bóng</div>
+                <div className="mb-1 font-bold text-white">Thể thức Đấu Nhanh (8đ) &amp; Giải Đấu 10 Đội (15đ Kéo Dài)</div>
                 <p>
-                  Mỗi hiệp đấu chạm <strong>8 điểm</strong> (cách biệt tối thiểu 2 điểm, tối đa 12 điểm). Thắng 2 hiệp chính giành chiến thắng; nếu hòa 1–1 sẽ tự động bước vào Hiệp 3 Quyết Thắng (Tie-break chạm 8 điểm, cách 2). Đội giao bóng đầu Set được luân phiên giữa Set 1 và Set 2 (Set 3 tung đồng xu ngẫu nhiên).
+                  <strong>Đấu Nhanh:</strong> Thắng 2 hiệp chạm <strong>8 điểm</strong> (cách 2, tối đa 12 điểm).{' '}
+                  <strong>Giải Đấu Vô Địch (10 Đội):</strong> Chọn 1 trong 4 hạng đặc điểm; 10 đội đấu loại trực tiếp (đội dư vòng lẻ được đặc cách vào thẳng vòng trong), mỗi hiệp chạm <strong>15 điểm</strong> (cách biệt 2 điểm, kéo dài tối đa <strong>21 điểm</strong>, Set 3 Tie-break nếu hòa 1–1).
                 </p>
               </div>
 
@@ -468,7 +484,7 @@ export const GameBookModal: React.FC<GameBookModalProps> = ({
                     <div>
                       <div className="font-semibold text-white">{clip.label}</div>
                       <div className="text-[11px] text-slate-400">
-                        {clip.scorerTeam === 'A' ? 'Điểm Đội Lam Hải' : 'Điểm Đội Hoàng Hôn'} · Tỉ số {clip.scoreLabel}
+                        Điểm {clip.scorerTeam === 'A' ? hud.teamMetaA.name : hud.teamMetaB.name} · Tỉ số {clip.scoreLabel}
                       </div>
                     </div>
                     <span className="rounded-lg bg-amber-500/20 px-2.5 py-1 text-xs font-bold text-amber-300">

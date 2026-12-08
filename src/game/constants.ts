@@ -1,4 +1,4 @@
-import { PlayerProfile, PlayerStats } from '../types/game';
+import { MatchRulesConfig, PlayerProfile, PlayerStats, TeamMeta } from '../types/game';
 
 // International 2v2 Volleyball Court Dimensions (meters)
 export const COURT_HALF_LENGTH = 8.0; // Total 16.0m (-8 to +8 on X)
@@ -17,10 +17,42 @@ export const AIR_DRAG = 0.017;        // Quadratic air resistance
 export const MAGNUS_COEFF = 0.0042;   // Topspin dip / backspin lift
 export const FLOOR_RESTITUTION = 0.68;
 
-// Match Rules: 2 main sets, 8 points to win a set (win by 2, cap at 12) + Set 3 Tie-break if 1-1
+// Match Rules: Quick Exhibition (2 sets to 8 pts, cap 12) vs Tournament (realistic 2 sets to 15 pts, win-by-2 cap 21)
 export const POINTS_TO_WIN_SET = 8;
 export const MAX_SET_CAP = 12;
 export const MAX_TOUCHES_PER_SIDE = 3;
+
+export const QUICK_MATCH_RULES: MatchRulesConfig = {
+  mode: 'quick',
+  pointsToWinSet: 8,
+  maxSetCap: 12,
+  tiebreakPoints: 8,
+  tiebreakCap: 12,
+  setsToWin: 2,
+};
+
+export const TOURNAMENT_MATCH_RULES: MatchRulesConfig = {
+  mode: 'tournament',
+  pointsToWinSet: 15,
+  maxSetCap: 21,
+  tiebreakPoints: 15,
+  tiebreakCap: 21,
+  setsToWin: 2,
+};
+
+export const DEFAULT_TEAM_META_A: TeamMeta = {
+  name: 'Lam Hải',
+  shortName: 'LAM',
+  primaryColor: '#0284c7',
+  accentColor: '#38bdf8',
+};
+
+export const DEFAULT_TEAM_META_B: TeamMeta = {
+  name: 'Hoàng Hôn',
+  shortName: 'ĐỎ',
+  primaryColor: '#dc2626',
+  accentColor: '#fbbf24',
+};
 
 export type AiTier = 'Tân binh' | 'Có kinh nghiệm' | 'Chuyên nghiệp' | 'Thiên tài';
 
@@ -46,6 +78,10 @@ export function rollAiArchetype(): AiArchetype {
     if (r <= cumulative) return tier;
   }
   return AI_TIERS[1]; // default Có kinh nghiệm
+}
+
+export function getTierByName(tierName: AiTier): AiArchetype {
+  return AI_TIERS.find((t) => t.name === tierName) ?? AI_TIERS[1];
 }
 
 export function getTierIndex(tierName?: AiTier): number {

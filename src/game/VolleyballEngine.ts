@@ -4,21 +4,26 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   BALL_RADIUS,
   COURT_HALF_LENGTH,
+  DEFAULT_TEAM_META_A,
+  DEFAULT_TEAM_META_B,
   INITIAL_PLAYER_PROFILES,
-  MAX_SET_CAP,
   MAX_TOUCHES_PER_SIDE,
-  POINTS_TO_WIN_SET,
+  QUICK_MATCH_RULES,
   randomizeBalancedMatchStats,
 } from './constants';
 import {
   BallActionType,
+  BallScreenTracker,
   BallState,
   CameraMode,
   HudSnapshot,
   MatchPhase,
+  MatchRulesConfig,
+  PlayerProfile,
   PlayerRuntime,
   SetResult,
   TeamId,
+  TeamMeta,
 } from '../types/game';
 import { VolleyballAudio } from './audio';
 import { MatchBlackboard, statNorm, tickPlayerAI } from './behaviorTree';
@@ -36,6 +41,15 @@ import { VolleyballVFX } from './vfx';
 const _camTargetPos = new THREE.Vector3();
 const _camTargetLook = new THREE.Vector3();
 const _curCamLook = new THREE.Vector3(0, 1.3, 0);
+const _ballProjVec = new THREE.Vector3();
+
+export interface CustomMatchSetup {
+  rules: MatchRulesConfig;
+  teamMetaA: TeamMeta;
+  teamMetaB: TeamMeta;
+  playersA: [PlayerProfile, PlayerProfile];
+  playersB: [PlayerProfile, PlayerProfile];
+}
 
 export class VolleyballEngine {
   private scene: THREE.Scene;
@@ -44,6 +58,7 @@ export class VolleyballEngine {
   private controls: OrbitControls;
   private isSoftwareGl: boolean;
   private envTexture: THREE.Texture;
+  private maxAniso = 1;
 
   private court: CourtObjects;
   private vfx: VolleyballVFX;
@@ -52,6 +67,10 @@ export class VolleyballEngine {
 
   private players: PlayerRuntime[] = [];
   private rigs = new Map<string, ArticulatedCharacter>();
+  private teamMetaA: TeamMeta = { ...DEFAULT_TEAM_META_A };
+  private teamMetaB: TeamMeta = { ...DEFAULT_TEAM_META_B };
+  private matchRules: MatchRulesConfig = { ...QUICK_MATCH_RULES };
+  private isCustomRosterLocked = false;
 
   private ball: BallState = {
     pos: { x: -8.5, y: 1.5, z: -1.8 },
@@ -71,7 +90,7 @@ export class VolleyballEngine {
   private cheerTeam: TeamId | null = null;
   private cheerTimer = 0;
 
-  // Match State (2 sets to 8 pts, tiebreak Set 3 if 1-1)
+  // Match State
   private setNumber = 1;
   private setsWonA = 0;
   private setsWonB = 0;
@@ -93,6 +112,9 @@ export class VolleyballEngine {
 
   private peakSpeedThisRally = 0;
   private peakSpeedMatch = 0;
+  private lastShotSpeedByTeam: Record<TeamId, number> = { A: 0, B: 0 };
+  private lastHeroStrikeKmh = 0;
+  private lastHeroStrikeTeam: TeamId | null = null;
   private lastHighlightReason = 'Pha ghi điểm';
   private cameraShake = 0;
 
@@ -111,7 +133,9 @@ export class VolleyballEngine {
 
   constructor(
     private container: HTMLElement,
-    private onHudUpdate: (snapshot: HudSnapshot) => void
+    private onHudUpdate: (snapshot: HudSnapshot) => void,
+    private onBallTrackerUpdate?: (tracker: BallScreenTracker) => void,
+    private onMatchComplete?: (winner: TeamId, setHistory: SetResult[]) => void
   ) {
     // 1. Software WebGL Guard (only scales render cost)
     this.isSoftwareGl = (() => {
@@ -195,11 +219,11 @@ export class VolleyballEngine {
     this.scene.add(rimLight);
 
     // 6. Arena, Ball, VFX, Characters
-    const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
-    this.court = buildVolleyballArena(this.scene, maxAniso);
+    this.maxAniso = this.renderer.capabilities.getMaxAnisotropy();
+    this.court = buildVolleyballArena(this.scene, this.maxAniso);
     this.vfx = new VolleyballVFX(this.scene);
 
-    this.initPlayers(maxAniso);
+    this.initPlayers(this.maxAniso);
     this.resetMatch();
 
     if (!this.isSoftwareGl) {
@@ -210,20 +234,32 @@ export class VolleyballEngine {
     this.startLoop();
   }
 
-  private initPlayers(maxAniso: number): void {
-    const balancedRoster = randomizeBalancedMatchStats(
-      INITIAL_PLAYER_PROFILES.map((p) => ({ team: p.team, preferredRole: p.preferredRole }))
-    );
-    this.players = INITIAL_PLAYER_PROFILES.map((p, idx) => {
+  private initPlayers(maxAniso: number, customProfiles?: PlayerProfile[]): void {
+    // Clean up existing rigs when switching tournament teams
+    this.rigs.forEach((rig) => {
+      this.scene.remove(rig.root);
+      rig.dispose();
+    });
+    this.rigs.clear();
+
+    const baseList = customProfiles ?? INITIAL_PLAYER_PROFILES;
+    const balancedRoster = customProfiles
+      ? null
+      : randomizeBalancedMatchStats(
+          baseList.map((p) => ({ team: p.team, preferredRole: p.preferredRole }))
+        );
+
+    this.players = baseList.map((p, idx) => {
       const side = p.team === 'A' ? -1 : 1;
       const startX = p.preferredRole === 'attacker' ? side * 2.6 : side * 5.3;
       const startZ = p.preferredRole === 'attacker' ? -1.6 : 1.6;
-      const res = balancedRoster[idx];
-      const profile = {
-        ...p,
-        stats: res.stats,
-        tierName: res.tierName,
-      };
+      const profile = balancedRoster
+        ? {
+            ...p,
+            stats: balancedRoster[idx].stats,
+            tierName: balancedRoster[idx].tierName,
+          }
+        : { ...p };
       const rig = buildArticulatedCharacter(profile, maxAniso);
       rig.root.position.set(startX, 0, startZ);
       this.scene.add(rig.root);
@@ -309,7 +345,31 @@ export class VolleyballEngine {
     this.emitHud();
   }
 
-  public resetMatch(): void {
+  public startQuickMatch(): void {
+    this.isCustomRosterLocked = false;
+    this.matchRules = { ...QUICK_MATCH_RULES };
+    this.teamMetaA = { ...DEFAULT_TEAM_META_A };
+    this.teamMetaB = { ...DEFAULT_TEAM_META_B };
+    this.initPlayers(this.maxAniso);
+    this.resetMatch();
+  }
+
+  public startCustomMatch(setup: CustomMatchSetup): void {
+    this.isCustomRosterLocked = true;
+    this.matchRules = { ...setup.rules };
+    this.teamMetaA = { ...setup.teamMetaA };
+    this.teamMetaB = { ...setup.teamMetaB };
+    const customProfiles: PlayerProfile[] = [
+      { ...setup.playersA[0], id: 'A1', team: 'A' },
+      { ...setup.playersA[1], id: 'A2', team: 'A' },
+      { ...setup.playersB[0], id: 'B1', team: 'B' },
+      { ...setup.playersB[1], id: 'B2', team: 'B' },
+    ];
+    this.initPlayers(this.maxAniso, customProfiles);
+    this.resetMatch(`${setup.teamMetaA.name} vs ${setup.teamMetaB.name}`);
+  }
+
+  public resetMatch(bannerPrefix?: string): void {
     this.replay.stopReplay();
     this.replay.clips = [];
     this.setNumber = 1;
@@ -326,24 +386,31 @@ export class VolleyballEngine {
     this.winnerTeam = null;
     this.peakSpeedMatch = 0;
 
-    // Randomize tier-based stats each match (balanced across teams)
-    const balancedRoster = randomizeBalancedMatchStats(
-      this.players.map((p) => ({
-        team: p.profile.team,
-        preferredRole: p.profile.preferredRole,
-      }))
-    );
-    this.players.forEach((p, idx) => {
-      const res = balancedRoster[idx];
-      p.profile.stats = res.stats;
-      p.profile.tierName = res.tierName;
+    if (!this.isCustomRosterLocked) {
+      // Randomize tier-based stats each quick match (balanced across teams)
+      const balancedRoster = randomizeBalancedMatchStats(
+        this.players.map((p) => ({
+          team: p.profile.team,
+          preferredRole: p.profile.preferredRole,
+        }))
+      );
+      this.players.forEach((p, idx) => {
+        const res = balancedRoster[idx];
+        p.profile.stats = res.stats;
+        p.profile.tierName = res.tierName;
+      });
+    }
+
+    this.players.forEach((p) => {
       p.energy = 100;
       p.isExhausted = false;
       p.lastSpikeTargetX = 0;
       p.lastSpikeTargetZ = 0;
     });
 
-    this.prepareNextRally('Trận đấu mới · Giao bóng!');
+    this.prepareNextRally(
+      bannerPrefix ? `${bannerPrefix} · Giao bóng!` : 'Trận đấu mới · Giao bóng!'
+    );
   }
 
   private getActiveServerId(): string {
@@ -357,6 +424,9 @@ export class VolleyballEngine {
     this.touchesB = 0;
     this.lastHitterId = null;
     this.peakSpeedThisRally = 0;
+    this.lastShotSpeedByTeam = { A: 0, B: 0 };
+    this.lastHeroStrikeKmh = 0;
+    this.lastHeroStrikeTeam = null;
     this.lastHighlightReason = 'Pha ghi điểm';
     this.phase = 'pre_serve';
     this.phaseTimer = 0.85;
@@ -467,23 +537,50 @@ export class VolleyballEngine {
     );
 
     const scoreStr = `${this.scoreA} - ${this.scoreB}`;
+    // Compute exact speed of the scoring/final play (never pull an unrelated earlier hit from the rally!)
+    const isDirectWinnerPlay =
+      this.lastHeroStrikeTeam === winner &&
+      this.lastHeroStrikeKmh > 0 &&
+      (reason.includes('Đập') ||
+        reason.includes('Chắn') ||
+        reason.includes('Ace') ||
+        reason === 'Bóng chạm sân');
+
+    const scoringShotSpeed = isDirectWinnerPlay
+      ? this.lastHeroStrikeKmh
+      : this.ball.lastTouchTeam && this.lastShotSpeedByTeam[this.ball.lastTouchTeam] > 0
+        ? this.lastShotSpeedByTeam[this.ball.lastTouchTeam]
+        : this.lastShotSpeedByTeam[winner] || this.ball.speedKmh;
+
+    const clipSpeed = Math.round(scoringShotSpeed);
+    const clipReason =
+      isDirectWinnerPlay && clipSpeed > 65 ? this.lastHighlightReason : reason;
+
     const clip = this.replay.captureHighlight(
       winner,
-      this.peakSpeedThisRally > 65 ? this.lastHighlightReason : reason,
-      this.peakSpeedThisRally,
+      clipReason,
+      clipSpeed,
       scoreStr
     );
 
-    // Check Set Win (8 points, win by 2, cap at 12)
+    // Check Set Win using active MatchRulesConfig (Quick 8/12 vs Tournament 15/21)
+    const isTiebreakSet = this.setNumber >= 3;
+    const ptsToWin = isTiebreakSet
+      ? this.matchRules.tiebreakPoints
+      : this.matchRules.pointsToWinSet;
+    const maxCap = isTiebreakSet ? this.matchRules.tiebreakCap : this.matchRules.maxSetCap;
+
     const setWonA =
-      (this.scoreA >= POINTS_TO_WIN_SET && this.scoreA - this.scoreB >= 2) ||
-      this.scoreA >= MAX_SET_CAP;
+      (this.scoreA >= ptsToWin && this.scoreA - this.scoreB >= 2) ||
+      this.scoreA >= maxCap;
     const setWonB =
-      (this.scoreB >= POINTS_TO_WIN_SET && this.scoreB - this.scoreA >= 2) ||
-      this.scoreB >= MAX_SET_CAP;
+      (this.scoreB >= ptsToWin && this.scoreB - this.scoreA >= 2) ||
+      this.scoreB >= maxCap;
 
     const whistleDelay = fromFloorImpact ? 0.24 : 0;
     const cheerDelay = fromFloorImpact ? 0.28 : 0;
+    const teamAName = this.teamMetaA.name;
+    const teamBName = this.teamMetaB.name;
 
     if (setWonA || setWonB) {
       const setWinner: TeamId = setWonA ? 'A' : 'B';
@@ -499,8 +596,8 @@ export class VolleyballEngine {
 
       this.audio.playWhistle('set_win', whistleDelay);
       const isMatchFinal =
-        this.setsWonA >= 2 ||
-        this.setsWonB >= 2 ||
+        this.setsWonA >= this.matchRules.setsToWin ||
+        this.setsWonB >= this.matchRules.setsToWin ||
         (this.setNumber === 2 && this.setsWonA !== this.setsWonB);
       this.audio.playTeamFanCheer(setWinner, isMatchFinal ? 'match_win' : 'set_win', cheerDelay);
 
@@ -508,26 +605,27 @@ export class VolleyballEngine {
         this.winnerTeam = this.setsWonA > this.setsWonB ? 'A' : 'B';
         this.phase = 'match_end';
         this.phaseTimer = 5.5;
-        this.eventBanner = `${this.winnerTeam === 'A' ? 'Đội Lam Hải' : 'Đội Hoàng Hôn'} thắng chung cuộc!`;
+        this.eventBanner = `${this.winnerTeam === 'A' ? teamAName : teamBName} thắng chung cuộc!`;
+        this.onMatchComplete?.(this.winnerTeam, [...this.setHistory]);
       } else {
         this.phase = 'set_end';
         this.phaseTimer = 2.6;
-        this.eventBanner = `Hiệp ${this.setNumber} thuộc về ${setWinner === 'A' ? 'Lam Hải' : 'Hoàng Hôn'}!`;
+        this.eventBanner = `Hiệp ${this.setNumber} thuộc về ${setWinner === 'A' ? teamAName : teamBName}!`;
       }
     } else {
       this.phase = 'point_end';
       this.phaseTimer = 1.55;
-      this.eventBanner = `${reason} · +1 ${winner === 'A' ? 'Lam Hải' : 'Hoàng Hôn'}`;
+      this.eventBanner = `${reason} · +1 ${winner === 'A' ? teamAName : teamBName}`;
       this.audio.playWhistle('point', whistleDelay);
       const isImpressive =
-        this.peakSpeedThisRally >= 76 ||
+        clipSpeed >= 76 ||
         reason.includes('Đập') ||
         reason.includes('Chắn') ||
         reason.includes('Ace');
       this.audio.playTeamFanCheer(winner, isImpressive ? 'impressive' : 'normal', cheerDelay);
 
-      // Auto-trigger brief slow-mo replay on monster spikes (> 88 km/h)!
-      if (clip && this.peakSpeedThisRally >= 88 && !this.replay.isPlaying) {
+      // Auto-trigger brief slow-mo replay on monster spikes (>= 88 km/h) in Quick mode!
+      if (clip && clipSpeed >= 88 && !this.replay.isPlaying) {
         this.replay.startReplay(clip.id);
       }
     }
@@ -790,10 +888,14 @@ export class VolleyballEngine {
 
         if (speedKmh > this.peakSpeedThisRally) this.peakSpeedThisRally = speedKmh;
         if (speedKmh > this.peakSpeedMatch) this.peakSpeedMatch = speedKmh;
+        this.ball.speedKmh = speedKmh;
+        this.lastShotSpeedByTeam[player.profile.team] = speedKmh;
 
         const panX = Math.max(-0.72, Math.min(0.72, this.ball.pos.x / 8.5));
 
         if ((action === 'spike' && this.ball.isSpikeActive) || (action === 'serve' && speedKmh > 68)) {
+          this.lastHeroStrikeKmh = speedKmh;
+          this.lastHeroStrikeTeam = player.profile.team;
           this.audio.playSpike(speedKmh, panX);
           this.vfx.spawnSpikeImpact(this.ball.pos.x, contactY, this.ball.pos.z, speedKmh);
           this.lastHighlightReason =
@@ -803,11 +905,22 @@ export class VolleyballEngine {
             this.audio.playCrowdOoh();
           }
         } else if (action === 'block') {
+          this.lastHeroStrikeKmh = speedKmh;
+          this.lastHeroStrikeTeam = player.profile.team;
           this.audio.playBlock(panX);
           this.vfx.spawnSpikeImpact(this.ball.pos.x, contactY, this.ball.pos.z, 75);
           this.lastHighlightReason = `${player.profile.shortName} Chắn Lưới`;
           this.audio.playCrowdOoh();
+        } else if (action === 'serve') {
+          this.lastHeroStrikeKmh = speedKmh;
+          this.lastHeroStrikeTeam = player.profile.team;
+          this.audio.playSet(panX);
         } else if (action === 'set' || action === 'spike') {
+          if (action === 'spike') {
+            this.lastHeroStrikeKmh = speedKmh;
+            this.lastHeroStrikeTeam = player.profile.team;
+            this.lastHighlightReason = `${player.profile.shortName} Bỏ Nhỏ`;
+          }
           this.audio.playSet(panX);
         } else {
           this.audio.playBump(hardDeflect, panX);
@@ -982,6 +1095,9 @@ export class VolleyballEngine {
           : 0,
       replaySpeed: this.replay.playbackSpeed,
       activeReplayLabel: this.replay.activeClip?.label || null,
+      activeReplayPeakKmh: this.replay.activeClip
+        ? Math.round(this.replay.activeClip.peakSpeedKmh)
+        : null,
       replayClips: this.replay.clips.map((c) => ({
         id: c.id,
         label: c.label,
@@ -1004,6 +1120,51 @@ export class VolleyballEngine {
         stats: p.profile.stats,
         tierName: p.profile.tierName,
       })),
+      teamMetaA: { ...this.teamMetaA },
+      teamMetaB: { ...this.teamMetaB },
+      matchRules: { ...this.matchRules },
+    });
+  }
+
+  private emitBallScreenPosition(): void {
+    if (!this.onBallTrackerUpdate) return;
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    if (w <= 0 || h <= 0) return;
+
+    const showBall = this.ball.inPlay || this.replay.isPlaying;
+    if (!showBall) {
+      this.onBallTrackerUpdate({
+        x: 0,
+        y: 0,
+        visible: false,
+        speedKmh: 0,
+        isSpikeActive: false,
+        isReplaying: false,
+      });
+      return;
+    }
+
+    _ballProjVec.set(this.ball.pos.x, this.ball.pos.y + 0.34, this.ball.pos.z);
+    _ballProjVec.project(this.camera);
+
+    const screenX = (_ballProjVec.x * 0.5 + 0.5) * w;
+    const screenY = (-_ballProjVec.y * 0.5 + 0.5) * h;
+    const inFront = _ballProjVec.z >= -1 && _ballProjVec.z <= 1;
+    const visible =
+      inFront &&
+      screenX >= 14 &&
+      screenX <= w - 14 &&
+      screenY >= 24 &&
+      screenY <= h - 24;
+
+    this.onBallTrackerUpdate({
+      x: screenX,
+      y: screenY,
+      visible,
+      speedKmh: Math.round(this.ball.speedKmh),
+      isSpikeActive: this.ball.isSpikeActive,
+      isReplaying: this.replay.isPlaying,
     });
   }
 
@@ -1043,6 +1204,7 @@ export class VolleyballEngine {
 
       this.updateCamera(rawDt);
       this.renderer.render(this.scene, this.camera);
+      this.emitBallScreenPosition();
 
       this.hudTimer += rawDt;
       if (this.hudTimer >= 0.08) {

@@ -170,6 +170,71 @@ export interface PlayerHudInfo {
   tierName?: AiTier;
 }
 
+export interface MatchRulesConfig {
+  mode: 'quick' | 'tournament';
+  pointsToWinSet: number;
+  maxSetCap: number;
+  tiebreakPoints: number;
+  tiebreakCap: number;
+  setsToWin: number;
+}
+
+export interface TeamMeta {
+  name: string;
+  shortName: string;
+  primaryColor: string;
+  accentColor: string;
+}
+
+export interface BallScreenTracker {
+  x: number;
+  y: number;
+  visible: boolean;
+  speedKmh: number;
+  isSpikeActive: boolean;
+  isReplaying: boolean;
+}
+
+export interface TournamentTeam {
+  id: string;
+  seed: number;
+  name: string;
+  shortName: string;
+  primaryColor: string;
+  accentColor: string;
+  tier: AiTier;
+  players: [PlayerProfile, PlayerProfile];
+  eliminated: boolean;
+  wins: number;
+}
+
+export type TournamentRoundKey = 'round1' | 'quarter' | 'semi' | 'final';
+
+export interface TournamentMatch {
+  id: string;
+  round: TournamentRoundKey;
+  roundLabel: string;
+  matchLabel: string;
+  teamAId: string | null;
+  teamBId: string | null;
+  winnerId: string | null;
+  loserId: string | null;
+  setHistory: SetResult[];
+  status: 'pending' | 'playing' | 'completed';
+}
+
+export interface TournamentState {
+  id: string;
+  tier: AiTier;
+  teams: TournamentTeam[];
+  matches: TournamentMatch[];
+  round1ByeTeamId: string | null;
+  quarterByeTeamId: string | null;
+  semiByeTeamId: string | null;
+  currentMatchId: string | null;
+  championId: string | null;
+}
+
 export interface HudSnapshot {
   setNumber: number;
   setsWonA: number;
@@ -190,10 +255,15 @@ export interface HudSnapshot {
   replayProgress: number;
   replaySpeed: number;
   activeReplayLabel: string | null;
+  activeReplayPeakKmh: number | null;
   replayClips: { id: string; label: string; peakSpeedKmh: number; scorerTeam: TeamId; scoreLabel: string }[];
   cameraMode: CameraMode;
   isPaused: boolean;
   simSpeed: number;
   isMuted: boolean;
   players: PlayerHudInfo[];
+  teamMetaA: TeamMeta;
+  teamMetaB: TeamMeta;
+  matchRules: MatchRulesConfig;
 }
+

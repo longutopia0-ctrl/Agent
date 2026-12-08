@@ -645,6 +645,7 @@ const serveSequence = new Sequence([
       drainEnergy(p, p.serveStrategy === 'jump' ? 3.8 : 1.5);
 
       const sp = Math.hypot(bb.ball.vel.x, bb.ball.vel.y, bb.ball.vel.z) * 3.6;
+      bb.ball.speedKmh = sp;
       bb.onBallStrike(p, 'serve', sp, bb.ball.pos.y);
       return 'SUCCESS';
     }
@@ -1073,6 +1074,7 @@ const spikeAttackSequence = new Sequence([
 
         drainEnergy(p, 2.2);
         const sp = Math.hypot(bb.ball.vel.x, bb.ball.vel.y, bb.ball.vel.z) * 3.6;
+        bb.ball.speedKmh = sp;
         bb.onBallStrike(p, safeAction, sp, bb.ball.pos.y);
         return 'SUCCESS';
       }
@@ -1312,6 +1314,7 @@ const spikeAttackSequence = new Sequence([
 
       drainEnergy(p, 5.0);
       const sp = Math.hypot(bb.ball.vel.x, bb.ball.vel.y, bb.ball.vel.z) * 3.6;
+      bb.ball.speedKmh = sp;
       bb.onBallStrike(p, 'spike', sp, bb.ball.pos.y);
       return 'SUCCESS';
     }
@@ -1514,6 +1517,7 @@ const receiveOrSetSequence = new Sequence([
 
       drainEnergy(p, touches === 0 ? (hardDeflect ? 3.8 : isVeryCloseBall ? 1.4 : 2.4) : 1.8);
       const sp = Math.hypot(bb.ball.vel.x, bb.ball.vel.y, bb.ball.vel.z) * 3.6;
+      bb.ball.speedKmh = sp;
       bb.onBallStrike(p, bb.ball.lastActionType, sp, bb.ball.pos.y, hardDeflect);
       return 'SUCCESS';
     }
@@ -1800,5 +1804,6 @@ function pLastActionBlock(
   }
 
   const sp = Math.hypot(bb.ball.vel.x, bb.ball.vel.y, bb.ball.vel.z) * 3.6;
+  bb.ball.speedKmh = sp;
   bb.onBallStrike(player, 'block', sp, bb.ball.pos.y);
 }
