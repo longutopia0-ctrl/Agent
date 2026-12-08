@@ -48,6 +48,7 @@ export class ReplaySystem {
         diveDirZ: p.diveDirZ,
         horizSpeed: Math.hypot(p.vel.x, p.vel.z),
         velY: p.vel.y,
+        landingTimer: p.landingTimer,
       })),
     };
 
@@ -133,6 +134,10 @@ export class ReplaySystem {
 
     // Linearly interpolate ball & player positions for silky 120Hz Honor X50 slow-mo!
     const lerp = (a: number, b: number) => a + (b - a) * alpha;
+    const lerpAngle = (a: number, b: number) => {
+      const diff = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+      return a + diff * alpha;
+    };
     const interpFrame: ReplayFrame = {
       t: lerp(f0.t, f1.t),
       ballPos: {
@@ -153,9 +158,12 @@ export class ReplaySystem {
           x: lerp(p0.x, p1.x),
           y: lerp(p0.y, p1.y),
           z: lerp(p0.z, p1.z),
-          yaw: p0.yaw,
+          yaw: lerpAngle(p0.yaw, p1.yaw),
+          poseTimer: p0.pose === p1.pose ? lerp(p0.poseTimer, p1.poseTimer) : p0.poseTimer,
+          animPhase: lerp(p0.animPhase, p1.animPhase),
           horizSpeed: lerp(p0.horizSpeed, p1.horizSpeed),
           velY: lerp(p0.velY, p1.velY),
+          landingTimer: lerp(p0.landingTimer ?? 0, p1.landingTimer ?? 0),
         };
       }),
     };

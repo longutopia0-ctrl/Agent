@@ -37,12 +37,12 @@ export interface Vec3 {
 }
 
 export interface PlayerStats {
-  power: number;    // 60 - 95: Lực tay (tốc độ đập & uy lực gầm sàn)
-  jump: number;     // 60 - 95: Bật nhảy (độ cao bật nhảy trực tiếp của chủ thể AI)
-  speed: number;    // 60 - 95: Tốc độ di chuyển & tầm trượt
-  stamina: number;  // 60 - 95: Sức bền (tốc độ hao & hồi thể lực)
-  defense: number;  // 60 - 95: Phản xạ & khống chế bóng mạnh (tránh tưng banh)
-  accuracy: number; // 60 - 95: Chính xác (tb max 80, hiếm lên tới 95)
+  power: number;    // 1 - 90: Lực tay (tốc độ đập & uy lực gầm sàn)
+  jump: number;     // 1 - 90: Bật nhảy (độ cao bật nhảy trực tiếp của chủ thể AI)
+  speed: number;    // 1 - 90: Tốc độ di chuyển & tầm trượt
+  stamina: number;  // 1 - 90: Sức bền (tốc độ hao & hồi thể lực)
+  defense: number;  // 1 - 90: Phản xạ & khống chế bóng mạnh (tránh tưng banh)
+  accuracy: number; // 1 - 90: Chính xác (độ ổn định điểm rơi & hướng đánh)
 }
 
 export interface PlayerProfile {
@@ -94,6 +94,8 @@ export interface PlayerRuntime {
   lastReadSignature: string;
   lastSpikeTargetX: number;
   lastSpikeTargetZ: number;
+  lastBlockSig: string;
+  shouldBlockThisAttack: boolean;
 }
 
 export interface BallState {
@@ -124,6 +126,7 @@ export interface ReplayPlayerFrame {
   diveDirZ: number;
   horizSpeed: number;
   velY: number;
+  landingTimer: number;
 }
 
 export interface ReplayFrame {

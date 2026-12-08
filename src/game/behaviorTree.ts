@@ -536,7 +536,7 @@ const serveSequence = new Sequence([
         const opps = getOpponents(p, bb);
         const oppExhausted = opps.some((o) => o.isExhausted);
         const r = Math.random();
-        if (p.profile.stats.power >= 80 && p.energy > 52 && r < 0.52) {
+        if (statNorm(p.profile.stats.power) >= 0.60 && p.energy > 52 && r < 0.52) {
           p.serveStrategy = 'jump';
         } else if (oppExhausted || r > 0.82) {
           p.serveStrategy = 'sky_lob';
@@ -672,11 +672,29 @@ function isDesignatedChaser(player: PlayerRuntime, bb: MatchBlackboard): boolean
 
   // NEVER abandon defense to chase a ball while the opponent is still setting Touch 1/2 on their own side!
   if (bb.ball.lastTouchTeam === oppTeam && ballOnOppCourt) {
+    const headingFastToUs = side < 0 ? bb.ball.vel.x < -2.4 : bb.ball.vel.x > 2.4;
+    let uncontestedOverpass = false;
+    if (headingFastToUs) {
+      const predLand = predictBallTrajectory(bb.ball, 1.35, 1.4);
+      const landsOnOurSide = side < 0 ? predLand.x < -0.25 : predLand.x > 0.25;
+      if (landsOnOurSide) {
+        const opps = getOpponents(player, bb);
+        const oppCloseToBall = opps.some(
+          (o) =>
+            !o.isExhausted &&
+            o.profile.id !== bb.lastHitterId &&
+            Math.hypot(o.pos.x - bb.ball.pos.x, o.pos.z - bb.ball.pos.z) < 1.85
+        );
+        uncontestedOverpass = !oppCloseToBall;
+      }
+    }
+
     const oppCrossingShot =
       oppTouches >= MAX_TOUCHES_PER_SIDE ||
       bb.ball.lastActionType === 'serve' ||
       bb.ball.lastActionType === 'spike' ||
-      (bb.ball.lastActionType === 'block' && (side < 0 ? bb.ball.vel.x < -0.5 : bb.ball.vel.x > 0.5));
+      (bb.ball.lastActionType === 'block' && (side < 0 ? bb.ball.vel.x < -0.5 : bb.ball.vel.x > 0.5)) ||
+      uncontestedOverpass;
     if (!oppCrossingShot) return false;
   }
 
@@ -827,8 +845,14 @@ const blockSequence = new Sequence([
     const teammate = getTeammate(p, bb);
     if (teammate.isExhausted) return false;
 
+    const opps = getOpponents(p, bb);
     // Strictly keep the backcourt defender in deep defense; only Chủ công blocks at the net!
-    return p.profile.preferredRole === 'attacker' && oppTouches >= 2 && Math.abs(bb.ball.pos.x) < 4.4;
+    return (
+      p.profile.preferredRole === 'attacker' &&
+      Math.abs(bb.ball.pos.x) < 4.4 &&
+      (oppTouches >= 2 ||
+        (oppTouches === 1 && opps.some((o) => !o.isGrounded && Math.abs(o.pos.x) < 2.2)))
+    );
   }),
   new Action((p, bb) => {
     const side = getSideSign(p.profile.team);
@@ -846,18 +870,32 @@ const blockSequence = new Sequence([
     moveToward(p, blockX, blockZ, bb, 1.22);
     p.facingYaw = side < 0 ? Math.PI / 2 : -Math.PI / 2;
 
-    const defNorm = statNorm(p.profile.stats.defense);
-    const readChance = 0.54 + defNorm * 0.34;
+    if (oppAttacker) {
+      const attackSig = `${bb.ball.lastTouchTeam}_${bb.touchesA}_${bb.touchesB}_${oppAttacker.profile.id}`;
+      if (p.lastBlockSig !== attackSig) {
+        p.lastBlockSig = attackSig;
+        const defNorm = statNorm(p.profile.stats.defense);
+        const readChance = 0.54 + defNorm * 0.34;
+        p.shouldBlockThisAttack = Math.random() < readChance;
+      }
+    }
+
     const attackerNearBall =
       oppAttacker &&
       Math.hypot(oppAttacker.pos.x - bb.ball.pos.x, oppAttacker.pos.z - bb.ball.pos.z) < 1.35;
+    const isOppAttackWindow =
+      oppAttacker &&
+      ((!oppAttacker.isGrounded && oppAttacker.vel.y < 1.8 && bb.ball.pos.y < 3.55) ||
+        (attackerNearBall &&
+          pred.timeToHit <= 0.36 &&
+          bb.ball.pos.y > 2.22 &&
+          bb.ball.vel.y < 1.2));
 
     if (
-      oppAttacker &&
-      (!oppAttacker.isGrounded || (attackerNearBall && bb.ball.pos.y > 2.22 && bb.ball.vel.y < 1.2)) &&
+      isOppAttackWindow &&
+      p.shouldBlockThisAttack &&
       Math.abs(p.pos.x - blockX) < 0.78 &&
-      Math.abs(p.pos.z - blockZ) < 0.92 &&
-      Math.random() < readChance
+      Math.abs(p.pos.z - blockZ) < 0.92
     ) {
       triggerJump(p, 1.03, 'standing', bb);
       p.pose = 'block';
@@ -901,9 +939,10 @@ const spikeAttackSequence = new Sequence([
     // Inspect the actual high-set arc so spiker leaps aggressively to smash at peak height!
     const peakProbe = predictBallTrajectory(bb.ball, 1.35 * scale, 1.65);
     const isLowTouch3 = peakProbe.peakY < 2.28 && bb.ball.pos.y < 2.28;
-    const matchedContactY = isLowTouch3
+    const rawContactY = isLowTouch3
       ? Math.max(1.12 * scale, Math.min(2.05, peakProbe.peakY - 0.1))
       : Math.min(maxArmReachY, Math.max(2.58, peakProbe.peakY - 0.30));
+    const matchedContactY = Math.min(rawContactY, peakProbe.peakY - 0.08);
 
     const predPeak = predictBallTrajectory(bb.ball, matchedContactY, 1.75);
     const strikeX =
@@ -997,28 +1036,30 @@ const spikeAttackSequence = new Sequence([
 
     if (airContactReady || groundContactReady) {
       const oppSide = -side;
-      if (p.isGrounded && bb.ball.pos.y < 1.72 * scale) {
+      if (p.isGrounded && bb.ball.pos.y < NET_HEIGHT - 0.04) {
+        const safeAction: 'bump' | 'set' = bb.ball.pos.y < 1.72 * scale ? 'bump' : 'set';
         const safeX = oppSide * (4.6 + Math.random() * 1.4);
         const safeZ = (Math.random() - 0.5) * 4.4;
         bb.ball.vel = solveExactBallisticShot(
           bb.ball.pos,
           { x: safeX, y: BALL_RADIUS + 0.05, z: safeZ },
-          1.22,
+          safeAction === 'bump' ? 1.22 : 1.12,
           0,
           0.62
         );
         bb.ball.spin = { x: 0, y: 0, z: 0 };
         bb.ball.isSpikeActive = false;
-        p.pose = 'bump';
+        p.pose = safeAction;
         p.poseTimer = 0.42;
         p.actionLockTimer = 0.34;
         p.cooldownTimer = 0.35;
         p.facingYaw = side < 0 ? Math.PI / 2 : -Math.PI / 2;
-        p.lastBehavior = 'Cứu bóng chạm 3 qua lưới!';
+        p.lastBehavior =
+          safeAction === 'bump' ? 'Cứu bóng chạm 3 qua lưới!' : 'Đẩy bóng bổng an toàn qua lưới!';
 
         bb.ball.lastTouchTeam = p.profile.team;
         bb.ball.lastTouchPlayerId = p.profile.id;
-        bb.ball.lastActionType = 'bump';
+        bb.ball.lastActionType = safeAction;
         bb.ball.lastStrikePowerStat = p.profile.stats.power * powerFactor(p);
         bb.ball.hitCountThisRally++;
         bb.lastHitterId = p.profile.id;
@@ -1032,7 +1073,7 @@ const spikeAttackSequence = new Sequence([
 
         drainEnergy(p, 2.2);
         const sp = Math.hypot(bb.ball.vel.x, bb.ball.vel.y, bb.ball.vel.z) * 3.6;
-        bb.onBallStrike(p, 'bump', sp, bb.ball.pos.y);
+        bb.onBallStrike(p, safeAction, sp, bb.ball.pos.y);
         return 'SUCCESS';
       }
       const opps = getOpponents(p, bb);
@@ -1284,6 +1325,7 @@ const spikeAttackSequence = new Sequence([
 const receiveOrSetSequence = new Sequence([
   new Condition((p, bb) => {
     if (bb.phase !== 'rally' || p.cooldownTimer > 0 || p.isExhausted) return false;
+    if (!p.isGrounded && p.pose === 'block') return false;
     return isDesignatedChaser(p, bb);
   }),
   new Action((p, bb) => {
@@ -1659,13 +1701,14 @@ export function tickPlayerAI(player: PlayerRuntime, bb: MatchBlackboard): void {
     }
   }
 
+  const wasGrounded = player.isGrounded;
   if (player.pos.y <= 0) {
-    if (!player.isGrounded && player.vel.y < -3.0) {
-      player.landingTimer = 0.22;
-    }
     player.pos.y = 0;
     player.vel.y = 0;
     player.isGrounded = true;
+    if (!wasGrounded) {
+      player.landingTimer = 0.22;
+    }
   }
 
   // Hard court + arena perimeter bounds so jumping/diving NEVER flies out of the arena!
@@ -1714,8 +1757,8 @@ export function tickPlayerAI(player: PlayerRuntime, bb: MatchBlackboard): void {
     );
     if (dist < 0.68) {
       const oppSide = -side;
-      const stuffPower = (player.profile.stats.jump + player.profile.stats.power) / 190;
-      const isStuffBlock = Math.random() < 0.44 * stuffPower;
+      const stuffPower = (statNorm(player.profile.stats.jump) + statNorm(player.profile.stats.power)) * 0.5;
+      const isStuffBlock = Math.random() < 0.18 + 0.30 * stuffPower;
 
       if (isStuffBlock) {
         bb.ball.vel.x = oppSide * (7.2 + Math.random() * 3.8);

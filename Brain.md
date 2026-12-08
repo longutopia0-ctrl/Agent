@@ -60,7 +60,7 @@
 - **Va chạm lưới đàn hồi & Lỗi chạm lưới (Swept Check X = 0)**:
    - Nội suy chính xác thời điểm bóng cắt lưới qua `t = -prevPos.x / (currPos.x - prevPos.x)` để tính `(yCross, zCross)`.
    - Phân biệt rõ `net_tape_cross` (sượt mép băng trên `[2.37m, 2.43m]` rồi rơi sang sân đối phương — hợp lệ), `net_tape_rebound` (bật ngược về sân mình) và `net_mesh` (chạm thân lưới `1.43m–2.37m`).
-   - Khi giao bóng hoặc tấn công chạm thân lưới (`net_mesh`) hay bật ngược không qua lưới -> **xử thua điểm ngay lập tức (`awardPoint`)**, không cho phép tự cứu bóng giao lỗi hoặc đánh chạm 4.
+   - Khi giao bóng hoặc đã chạm hết 3 lần (`activeTouches >= 3`) mà bóng chạm thân lưới (`net_mesh`) hay bật ngược (`net_tape_rebound`) -> **xử thua điểm ngay lập tức (`awardPoint`)**; nếu đội vẫn còn lượt chạm (`< 3`) trong pha bóng sống thì đồng đội được phép cứu bóng bật ngược từ lưới.
 - **Vật lý nảy sàn thực tế theo vận tốc chạm (Swept Check Y = R)**:
    - Kiểm tra nội suy tiếp đất sàn khi `prevPos.y > R` và `currPos.y <= R`.
    - Giữ `ball.inPlay = true` sau khi `floor_hit` kết thúc pha bóng để bóng tiếp tục nảy và lăn tự nhiên trong giai đoạn `point_end`.
@@ -76,15 +76,16 @@ Xóa bỏ lối chỉ số tĩnh; cả 4 AI giờ có **hệ thống 4 cấp b�
   2. **Có kinh nghiệm (`experienced`)**: Chỉ số dao động từ `31–50` (Tỷ lệ xuất hiện `40%`).
   3. **Chuyên nghiệp (`pro`)**: Chỉ số dao động từ `51–70` (Tỷ lệ xuất hiện `25%`).
   4. **Thiên tài (`genius`)**: Chỉ số dao động từ `71–90` (Tỷ lệ xuất hiện `10%`).
-  - **Quy tắc 3 Điểm Nổi Bật**: Mỗi AI khi random cấp bậc sẽ được chọn ngẫu nhiên 3 chỉ số nổi bật nhận điểm vượt trội sát ngưỡng trần của bậc đó.
-  - **Chỉ số từ 80 trở lên đạt đẳng cấp siêu sao**: Cú đập sấm sét, nhảy bật cực cao, phản xạ chặn đứng các pha bóng khó.
-  - **Phân vai thiên hướng (Role Bias)**:
-    + **Chủ công (`attacker` — #7 M. Khôi, #9 T. Kiệt)**: Ưu tiên roll cao vào `power` (lực đập) và `jump` (bật nhảy). Giữ hàng trên (`|X| ~ 2.15m`), chắn lưới chính khi đối thủ tấn công (`|X| ~ 1.05m`); khi đồng đội hất bóng cao thì chạy đà nhảy đập uy lực trên cao (`2.95m–3.55m`).
-    + **Hậu vệ · Chuyền 2 (`defender` — #12 H. Đăng, #3 G. Bảo)**: Ưu tiên roll cao vào `defense` (phòng thủ), `stamina` (sức bền), `speed` (tốc độ), và `accuracy` (chính xác). Giữ sân sau (`|X| ~ 5.05m`), đỡ bước 1 thấp gọn (`~1.48–1.56m`), lao lên hất banh cao chạm 2 (`~3.8–4.4m`), rồi lùi ngay về sân sau bọc lót.
+  - **Phân phối chỉ số & Cân bằng 2 đội**: Dùng phân phối `Math.pow(u, 1.1)` tránh nén đáy tier, kết hợp cân bằng gacha đầu trận sao cho **chênh lệch trung bình cấp bậc giữa Team A và Team B không vượt quá 1 bậc**.
+  - **Ngưỡng kích hoạt theo thang `1–90`**: Nhảy phát bóng mở khóa khi `statNorm(power) >= 0.60` (tương đương `power >= 55`, nhóm Chuyên nghiệp & Thiên tài); đập bóng sấm sét (`isMonsterPowerSlam`) kích hoạt khi `lastStrikePowerStat >= 62` và tốc độ bóng `&ge; 82 km/h`.
+  - **Phân vai thiên hướng (Role Bias rõ rệt)**:
+    + **Chủ công (`attacker` — #7 M. Khôi, #9 T. Kiệt)**: `power/jump +6`, `defense/stamina -4` (clamp `[1, 90]`). Giữ hàng trên (`|X| ~ 2.15m`), chắn lưới chính khi đối thủ tấn công (`|X| ~ 1.05m`); khi đồng đội hất bóng cao thì chạy đà nhảy đập uy lực trên cao (`2.95m–3.55m`).
+    + **Hậu vệ · Chuyền 2 (`defender` — #12 H. Đăng, #3 G. Bảo)**: `defense/stamina +6`, `speed/accuracy +3`, `power/jump -4` (clamp `[1, 90]`). Giữ sân sau (`|X| ~ 5.05m`), đỡ bước 1 thấp gọn (`~1.48–1.56m`), lao lên hất banh cao chạm 2 (`~3.8–4.4m`), rồi lùi ngay về sân sau bọc lót.
 - **Công Thức Chuẩn Hóa Chỉ Số Toàn Hệ Thống**:
   `statNorm = (val - 1) / 89` (ánh xạ chuẩn xác thang `1–90` về khoảng `[0, 1]`).
 - **Cân Bằng Thể Lực & Trạng Thái Kiệt Sức**:
-  - **Hồi phục theo Stamina tại `awardPoint`**: Không còn cộng cứng 30%, lượng hồi sau mỗi điểm tỉ lệ thuận theo chỉ số sức bền của từng AI: `recovery = 10% + 8% * statNorm(stamina)` (dao động trong vùng `10%–18%`). Sang Set mới hồi đầy 100%.
+  - **Hồi phục theo Stamina tại `awardPoint`**: Không còn cộng cứng 30%, lượng hồi sau mỗi điểm tỉ lệ thuận theo chỉ số sức bền của từng AI: `recovery = 10% + 8% * statNorm(stamina)` (dao động trong vùng `10%–18%`).
+  - **Hồi phục nghỉ giữa Set & Luân phiên giao bóng**: Khi chuyển sang Set mới (Set 2 / Set 3), cả 4 AI hồi mạnh `+40%` thể lực (tối thiểu đạt `85%`) và xóa trạng thái kiệt sức; quyền giao bóng mở màn luân phiên (Set 2 đổi đội so với Set 1, Set 3 tung đồng xu ngẫu nhiên).
   - **Thoát kiệt sức nhanh (28%)**: Khi cạn thể lực (0%), AI chỉ gục nằm sân ngắn cho tới khi hồi đạt ngưỡng `28%` (thay vì bắt nằm tới `88%`), giúp tránh tình trạng chấp người kéo dài suốt nhiều pha liên tiếp.
   - **Mệt mỏi thực tế không bất tử**: Khi thể lực giảm dần, tốc độ di chuyển và độ cao bật nhảy giảm mượt tương ứng, tỷ lệ tưng banh khi thủ cú đập mạnh tăng lên theo mức mệt.
 - **Dự Đoán Quỹ Đạo AI Đồng Bộ Vật Lý Thật (Step Simulation)**:
@@ -94,16 +95,16 @@ Xóa bỏ lối chỉ số tĩnh; cả 4 AI giờ có **hệ thống 4 cấp b�
 - **Cây hành vi (`Selector -> Sequence`)**:
   1. `ServeSequence`: Chạy ra sau vạch cuối sân (`|X| = 8.38m`) -> tung bóng -> nhảy giao / giao nổi / ném bổng chiến thuật theo thể lực và chỉ số.
   2. `EmergencyDiveSequence`: Chỉ kích hoạt khi bóng **thật sự vượt ngoài tầm chạy thường** (`dist > runnableReach + 0.16m`), đốt mạnh thể lực trượt cứu bóng. Bóng trong tầm chân thì bước tới búng nhẹ đỡ tốn sức.
-  3. `BlockSequence`: Chủ công bám sát tay đập đối phương, bật nhảy đọc nhịp theo chỉ số Thủ (Stuff Block hoặc Soft Block tính là chạm 1).
-  4. `SpikeAttackSequence`: Bật nhảy đập bóng từ quả hất banh cao chạm 2. Quan sát hướng mắt `facingYaw` của đối thủ, khai thác điểm mù và tránh spam 1 góc liên tục.
+  3. `BlockSequence`: Chủ công bám sát tay đập đối phương (cả pha chạm 2 nhảy sát lưới), roll xác suất `readChance` đúng **1 lần/pha công kích** qua `lastBlockSig` và chỉ bật nhảy khi vào đúng cửa sổ công kích; khi đang chắn trên không (`!isGrounded && pose === 'block'`) không bị `receiveOrSetSequence` cướp chạm (Stuff Block hoặc Soft Block tính là chạm 1).
+  4. `SpikeAttackSequence`: Bật nhảy đập bóng từ quả hất banh cao chạm 2 (chặn `matchedContactY <= peakProbe.peakY - 0.08`, bóng thấp dưới mép lưới khi đứng đất bắt buộc đẩy/chuyền bổng an toàn qua lưới). Quan sát hướng mắt `facingYaw` của đối thủ, khai thác điểm mù và tránh spam 1 góc liên tục.
 
 ---
 
 ## 6. Hệ Thống Replay, Khán Giả 3D, Âm Thanh Thực Tế & Mô Hình
 - **Replay Ring Buffer 260 Frames Đồng Bộ Hoàn Hảo**:
-  - Lưu 260 frames (~4.3 giây ở 60Hz).
-  - Mỗi snapshot nhân vật lưu đầy đủ: `x, y, z`, `yaw`, `pose`, `poseTimer`, `animPhase`, `stridePhase`, `horizSpeed`, `velY`, `diveDirX`, `diveDirZ`.
-  - Truyền trực tiếp các biến timer này vào `updateCharacterPose` trong chế độ Replay giúp động tác vung tay chạm bóng và nhịp chạy khớp chính xác 100% với lúc thi đấu thực, triệt tiêu hiện tượng giật animation ở frame đầu.
+  - Lưu 260 frames (~4.3 giây ở 60Hz), đồng thời ghi trọn **frame chạm cuối cùng** ngay trước `captureHighlight` trong `awardPoint` để không bị cắt mất khoảnh khắc bóng chạm sàn/lưới.
+  - Mỗi snapshot nhân vật lưu đầy đủ: `x, y, z`, `yaw`, `pose`, `poseTimer`, `animPhase`, `landingTimer`, `horizSpeed`, `velY`, `diveDirX`, `diveDirZ`.
+  - Nội suy đầy đủ `poseTimer`, `animPhase`, `landingTimer` và góc ngắn nhất `atan2(sin, cos)` cho `yaw`, đồng thời truyền `dt * playbackSpeed` vào `updateCharacterPose` để động tác khớp tay/chân và nhún tiếp đất mượt khớp đúng tốc độ slow-motion.
 - **Nhân vật 3D Đa Khớp Poly Cao, Vật Lý Cân Nặng & Nhảy Kép**: Nâng cấp lên hệ xương đầy đủ (`pelvis -> waist -> torso -> neck -> headGroup`, 4 khớp tay `clavicle -> arm -> forearm -> hand`, 3 khớp chân `thigh -> shin -> foot`) với hình khối poly mịn. Tách riêng 2 animation **Nhảy Tại Chỗ (`jump_windup`)** và **Nhảy Chạy Đà (`jump_approach`)**, cân bằng quán tính ngang trên không theo hệ số cân nặng (`getBodyWeightFactor`), lực cản khí động (`exp(-1.65*dt)`), và khóa biên giới hạn sân ngăn AI nhảy văng khỏi sân.
 - **Khán Giả 3D & Âm Thanh Phi Điện Tử (Web Audio Acoustics)**:
   - Hơn 120 khán giả 3D (`InstancedMesh`) trên khán đài Bắc/Nam.
@@ -114,15 +115,16 @@ Xóa bỏ lối chỉ số tĩnh; cả 4 AI giờ có **hệ thống 4 cấp b�
 
 ## 7. Ghi Chú Sửa Lỗi Quan Trọng (Context Memory)
 - **Phiên bản 4.0 · 4 Cấp Bậc AI (1–90), Swept-Check Chống Xuyên & Cân Bằng Thể Lực**:
-  + Tích hợp hệ số 4 cấp bậc đặc điểm AI: Tân binh (1–30, 25%), Có kinh nghiệm (31–50, 40%), Chuyên nghiệp (51–70, 25%), Thiên tài (71–90, 10%) với 3 điểm nổi bật và phân vai thiên hướng Chủ công vs Hậu vệ. Điểm &ge; 80 đạt đẳng cấp siêu sao.
-  + Chuẩn hóa công thức ánh xạ chỉ số: `statNorm = (val - 1) / 89` áp dụng đồng bộ toàn bộ Behavior Tree và Engine.
-  + Cân bằng thể lực: Lượng hồi tại `awardPoint` tỷ lệ theo `stamina` từng AI (10%–18%) thay vì cộng cứng 30%; hạ ngưỡng thoát nằm sân cạn lực xuống `28%` (thay vì 88%) giúp AI nhanh chóng đứng dậy thi đấu, tốc độ và sức bật giảm dần theo độ mệt mà không bị bất tử.
-  + Swept-check va chạm bóng 60Hz: Chống xuyên mặt phẳng lưới X = 0 (nội suy `t = -prevX / (currX - prevX)` bắt lỗi ngoài ăng-ten ở mọi độ cao, lỗi chui lưới, va chạm lưới chuẩn bán kính R = 0.105m) và sàn Y = R (tiếp đất 4 góc sân `dx² + dz² ≤ R²`).
-  + Sửa dấu xoáy Magnus topspin `sign(omega_z) = -sign(v_x)` chuẩn hóa lực kéo chúi xuống cho cả 2 đội; làm mượt hệ số nảy sàn liên tục (0.52–0.78) và dập tắt rung nảy vi mô khi `point_end` với `|v_y| < 0.35`.
+  + Tích hợp hệ số 4 cấp bậc đặc điểm AI: Tân binh (1–30, 25%), Có kinh nghiệm (31–50, 40%), Chuyên nghiệp (51–70, 25%), Thiên tài (71–90, 10%) với phân phối `Math.pow(u, 1.1)`, `roleBias` rõ rệt (`+6 / -4`) và cân bằng chênh lệch trung bình tier giữa 2 đội &le; 1 bậc.
+  + Chuẩn hóa công thức ánh xạ chỉ số: `statNorm = (val - 1) / 89` áp dụng đồng bộ toàn bộ Behavior Tree và Engine; mở khóa nhảy phát bóng ở `statNorm(power) >= 0.60` (`>= 55`) và đập sấm sét ở `lastStrikePowerStat >= 62`.
+  + Cân bằng thể lực: Lượng hồi tại `awardPoint` tỷ lệ theo `stamina` từng AI (10%–18%) thay vì cộng cứng 30%; nghỉ giữa Set hồi mạnh `+40%` (tối thiểu `85%`) và luân phiên giao bóng đầu Set; hạ ngưỡng thoát nằm sân cạn lực xuống `28%` giúp AI nhanh chóng đứng dậy thi đấu, tốc độ và sức bật giảm dần theo độ mệt mà không bị bất tử.
+  + Swept-check va chạm bóng 60Hz: Chống xuyên mặt phẳng lưới X = 0 (nội suy `t = -prevX / (currX - prevX)` bắt lỗi ngoài ăng-ten ở mọi độ cao/ngoài biên không bẻ ngược vận tốc vào không khí, vá vùng mù mép dưới lưới `NET_BOTTOM - R`, bắt lỗi chui lưới, va chạm lưới chuẩn bán kính R = 0.105m) và sàn Y = R (bảo đảm gọi `floor_hit` cả khi `impactVy < 0.35`, ma sát lăn theo `Math.exp(-3.2 * subDt)` và tiếp đất góc sân `dx² + dz² ≤ R²`).
+  + Sửa dấu xoáy Magnus topspin `sign(omega_z) = -sign(v_x)` chuẩn hóa lực kéo chúi xuống cho cả 2 sân, đồng bộ chiều xoay 3D (`rotation.z += spin.z * dt * 0.45`), làm mượt hệ số nảy sàn liên tục (0.52–0.78) và dập tắt rung nảy vi mô khi `point_end` với `|v_y| < 0.35`.
   + Thực thi nghiêm ngặt luật 2v2 cấm chạm 2 lần liên tiếp (Double Contact, trừ trường hợp sau pha Chắn bóng).
-  + Đồng bộ dữ liệu Replay Ring Buffer 260 frames (`animPhase`, `stridePhase`, `poseTimer`) giúp chuyển động vung tay đập và chạy đà trong Replay khớp 100% với thực tế.
+  + Đồng bộ dữ liệu Replay Ring Buffer 260 frames (`animPhase`, `poseTimer`, `landingTimer`, góc ngắn nhất `yaw`, `dt * playbackSpeed` và ghi trọn frame chạm cuối trước `captureHighlight`) giúp chuyển động vung tay đập, tiếp đất và chạy đà trong Replay khớp 100% với thực tế.
+  + Tối ưu Cây Hành Vi: sửa `blockSequence` roll 1 lần/pha công kích + đúng nhịp nhảy chắn (kể cả chạm 2 nhảy sát lưới), chặn `receiveOrSetSequence` cướp chạm khi đang nhảy chắn trên không (`!isGrounded && pose === 'block'`), sửa `spikeAttackSequence` chặn `matchedContactY <= peakY - 0.08` và không đập `spike_whip` từ mặt đất dưới mép lưới, kích hoạt `landingTimer` cho mọi pha tiếp đất (`!wasGrounded && isGrounded`), và bắt sớm bóng lỗi bay nhanh sang sân ở `isDesignatedChaser`.
 - **Fix đứng yên sau khi thua điểm**: Đồng bộ `touches` và `bb.phase` trước `stepBallPhysics()`.
-- **Fix chạm lưới không tính thua**: Phân tách `net_tape_cross` vs `net_tape_rebound`/`net_mesh`, cấm AI cứu bóng giao của đội mình và cấm đuổi chạm 4; `net_mesh` hoặc giao bóng chạm lưới xử thua ngay.
+- **Fix chạm lưới & cứu bóng bật lưới**: Phân tách `net_tape_cross` vs `net_tape_rebound`/`net_mesh`; chỉ xử thua ngay khi phát bóng chạm lưới hoặc đã hết lượt chạm (`activeTouches >= 3`), còn nếu `< 3` chạm thì đồng đội được phép cứu bóng bật ngược từ lưới.
 - **Fix AI không chạm bóng lần 2**: Trong `receiveOrSetSequence`, chọn chế độ `bump` vs `set` linh hoạt theo độ cao thực tế của bóng (`< 1.48*scale` dùng cẳng tay đỡ chuyền 2), cho phép tay thích ứng độ cao (`adaptiveHandY`), xoay mặt hướng về bóng khi vào đà và chặn `spikeAttackSequence` cướp ngang chạm 2 trừ khi bóng sát lưới quá cao.
 - **Fix nảy sàn sau điểm**: Giữ `ball.inPlay = true` khi chuyển sang `point_end` để bóng nảy và lăn theo vận tốc thật.
 - **Fix hụt hitbox chủ công & đập toàn Out (v3.5)**: Dùng `solveExactBallisticShot` + khớp đỉnh nhảy & vùng quét vung tay đập.

@@ -106,13 +106,13 @@ export const GameBookModal: React.FC<GameBookModalProps> = ({
                   <span className="font-mono-num text-[11px] text-emerald-400 font-semibold">Hiện tại</span>
                 </div>
                 <p>
-                  <strong>4 Cấp bậc AI ngẫu nhiên độc lập:</strong> Tân binh (1–30, 25%), Có kinh nghiệm (31–50, 40%), Chuyên nghiệp (51–70, 25%), Thiên tài (71–90, 10%). Chỉ số &ge; 80 đạt đẳng cấp siêu sao. Phân vai thông minh (Chủ công ưu tiên Lực tay &amp; Nhảy cao; Hậu vệ ưu tiên Thủ, Sức bền, Tốc độ, Chuẩn xác).
+                  <strong>4 Cấp bậc AI &amp; Cân bằng 2 đội (Thang 1–90):</strong> Tân binh (1–30, 25%), Có kinh nghiệm (31–50, 40%), Chuyên nghiệp (51–70, 25%), Thiên tài (71–90, 10%) với phân phối <code className="text-amber-300">u^1.1</code> và ràng buộc chênh lệch trung bình giữa 2 đội &le; 1 bậc. Phân vai rõ rệt (Chủ công <code className="text-amber-300">+6 Lực/Nhảy</code>; Hậu vệ <code className="text-amber-300">+6 Thủ/Bền</code>), mở khóa nhảy phát bóng từ Lực &ge; 55 và đập sấm sét từ &ge; 62.
                 </p>
                 <p>
-                  <strong>Cân bằng thể lực:</strong> Hồi phục sau mỗi điểm (<code className="text-amber-300">awardPoint</code>) tỷ lệ thuận theo chỉ số <em>stamina</em> (<code className="text-amber-300">10%–18%</code>) thay vì cộng cứng 30%. Ngưỡng đứng dậy khi cạn lực (0%) giảm xuống <code className="text-amber-300">28%</code> (thay vì 88%) giúp AI không bị chấp người quá lâu, tốc độ và sức bật giảm dần theo độ mệt mà không bất tử.
+                  <strong>Cân bằng thể lực &amp; Nghỉ giữa Set:</strong> Hồi phục sau mỗi điểm (<code className="text-amber-300">awardPoint</code>) tỷ lệ thuận theo chỉ số <em>stamina</em> (<code className="text-amber-300">10%–18%</code>); nghỉ chuyển Set 2/3 hồi mạnh <code className="text-amber-300">+40%</code> (tối thiểu <code className="text-amber-300">85%</code>) và luân phiên giao bóng đầu Set. Ngưỡng đứng dậy khi cạn lực (0%) là <code className="text-amber-300">28%</code>, tốc độ và sức bật giảm dần theo độ mệt.
                 </p>
                 <p>
-                  <strong>Vật lý Swept-Check &amp; Luật 2v2:</strong> Chống xuyên lưới <code className="text-amber-300">X = 0</code> và sàn <code className="text-amber-300">Y = R</code> (R = 0.105m), bắt lỗi ngoài ăng-ten ở mọi độ cao (<code className="text-amber-300">|Z| &ge; 4.0 - R</code>), chui dưới lưới (<code className="text-amber-300">Y + R &lt; 1.43m</code>), góc sân chuẩn tròn (<code className="text-amber-300">dx&sup2; + dz&sup2; &le; R&sup2;</code>), chuẩn hóa lực Magnus topspin chúi bóng cho cả 2 sân và cấm chạm 2 lần liên tiếp (Double Contact, trừ sau pha Chắn bóng). Replay Ring Buffer 260 frames đồng bộ chính xác 100% tư thế chuyển động.
+                  <strong>Vật lý Swept-Check, Behavior Tree &amp; Replay:</strong> Chống xuyên lưới <code className="text-amber-300">X = 0</code> (vá mép dưới lưới <code className="text-amber-300">1.43 - R</code>) và sàn <code className="text-amber-300">Y = R</code> (R = 0.105m, ma sát lăn theo <code className="text-amber-300">subDt</code>), bắt lỗi ngoài ăng-ten ở mọi độ cao, đồng bộ xoay topspin 3D và cho phép đồng đội cứu bóng bật ngược từ lưới khi còn lượt chạm (&lt; 3, trừ giao bóng). Chắn lưới roll 1 lần/pha đúng nhịp công kích, bắt sớm bóng chuyền lỗi sang sân, không đập dưới mép lưới khi đứng đất, và Replay slow-mo nội suy <code className="text-amber-300">landingTimer / poseTimer / animPhase / yaw</code> kèm frame chạm cuối.
                 </p>
               </div>
 
@@ -238,7 +238,7 @@ export const GameBookModal: React.FC<GameBookModalProps> = ({
                 <div className="font-bold text-white">1. Vai Trò, 4 Cấp Bậc &amp; Vị Trí Neo 2 Tuyến</div>
                 <div className="space-y-1.5">
                   <p>
-                    <strong className="text-amber-300">4 Cấp Bậc AI Độc Lập:</strong> Mỗi trận/hiệp 4 AI được phân ngẫu nhiên vào: <strong>Tân binh (1–30, 25%)</strong>, <strong>Có kinh nghiệm (31–50, 40%)</strong>, <strong>Chuyên nghiệp (51–70, 25%)</strong>, hoặc <strong>Thiên tài (71–90, 10%)</strong> với 3 điểm nổi bật, chỉ số &ge; 80 thể hiện uy lực siêu sao.
+                    <strong className="text-amber-300">4 Cấp Bậc AI (Thang 1–90):</strong> Mỗi trận 4 AI được phân ngẫu nhiên vào: <strong>Tân binh (1–30, 25%)</strong>, <strong>Có kinh nghiệm (31–50, 40%)</strong>, <strong>Chuyên nghiệp (51–70, 25%)</strong>, hoặc <strong>Thiên tài (71–90, 10%)</strong> với ràng buộc chênh lệch trung bình 2 đội &le; 1 bậc tier và phân vai rõ rệt (+6/-4).
                   </p>
                   <p>
                     <strong className="text-sky-300">Chủ công (#7 M. Khôi, #9 T. Kiệt)</strong> — <em>Thiên hướng Lực tay &amp; Sức bật nhảy</em>:
@@ -262,16 +262,16 @@ export const GameBookModal: React.FC<GameBookModalProps> = ({
                     <strong className="text-rose-300">Nằm hồi kiệt sức:</strong> Khi thể lực &le; 1.5% → gục nằm sân hồi <code className="text-amber-300">19–25.5%/s</code>, đạt ngưỡng <code className="text-amber-300">&ge; 28%</code> là đứng dậy tiếp tục thi đấu (không bị nằm quá lâu), tốc độ &amp; sức bật giảm mượt theo thể lực.
                   </li>
                   <li>
-                    <strong className="text-white">Giao bóng (cuối sân 8.38m):</strong> 52% <em>Nhảy phát uy lực</em> (nếu Lực &ge; 80 &amp; Thể lực &gt; 52%), 18% hoặc khi đối thủ kiệt sức chọn <em>Ném bổng sâu</em>, còn lại <em>Phát nổi</em>. Nhắm vào khoảng trống, sai số tỉ lệ nghịch với chỉ số <em>Chuẩn</em>.
+                    <strong className="text-white">Giao bóng (cuối sân 8.38m):</strong> 52% <em>Nhảy phát uy lực</em> (nếu Lực &ge; 55 [<code>statNorm &ge; 0.60</code>] &amp; Thể lực &gt; 52%), 18% hoặc khi đối thủ kiệt sức chọn <em>Ném bổng sâu</em>, còn lại <em>Phát nổi</em>. Nhắm vào khoảng trống, sai số tỉ lệ nghịch với chỉ số <em>Chuẩn</em>.
                   </li>
                   <li>
                     <strong className="text-amber-300">Trượt cứu bóng nguy cấp:</strong> Chỉ kích hoạt khi bóng thấp &lt; 2.45m, cách người <code className="text-amber-300">1.98–3.55m</code> và <strong>chạy thường không kịp</strong> (<code className="text-amber-300">dist &gt; runnableReach + 0.16m</code>, thể lực &gt; 14%). Hao mạnh <strong>8.5 thể lực</strong>; bóng gần trong tầm chân sẽ búng nhẹ tiết kiệm lực.
                   </li>
                   <li>
-                    <strong className="text-sky-300">Chắn lưới (Chỉ Chủ công):</strong> Đứng tại <code className="text-amber-300">0.58m</code> khi đối thủ đã chạm &ge; 2 bên sân họ (&lt; 4.4m). Bật <em>Nhảy tại chỗ</em> đọc nhịp theo chỉ số Thủ: có thể <em>Chắn ghi điểm (Stuff)</em> hoặc <em>Chắn chạm hãm lực (Soft)</em> tính là chạm 1.
+                    <strong className="text-sky-300">Chắn lưới (Chỉ Chủ công):</strong> Đứng tại <code className="text-amber-300">0.58m</code> khi đối thủ đã chạm &ge; 2 hoặc nhảy chạm 2 sát lưới (&lt; 2.2m). Roll đọc nhịp <strong>1 lần/pha</strong> theo chỉ số Thủ và chỉ nhảy khi tay đập vào đúng cửa sổ công kích: có thể <em>Chắn ghi điểm (Stuff)</em> hoặc <em>Chắn chạm hãm lực (Soft)</em> tính là chạm 1.
                   </li>
                   <li>
-                    <strong className="text-amber-300">Đập bóng (Chạm 3 hoặc Chạm 2 siêu cao):</strong> Bắt buộc 3 chạm; chỉ đập ngay chạm 2 nếu chạm 1 bật cao &ge; 2.88m sát lưới (&lt; 1.25m). Tự phân biệt <em>Nhảy tại chỗ</em> với <em>Nhảy chạy đà</em> kèm trọng lượng cơ thể chống văng sân. Nếu bóng chạm 3 thấp sẽ đánh cứu an toàn qua lưới.
+                    <strong className="text-amber-300">Đập bóng (Chạm 3 hoặc Chạm 2 siêu cao):</strong> Bắt buộc 3 chạm; chỉ đập ngay chạm 2 nếu chạm 1 bật cao &ge; 2.88m sát lưới (&lt; 1.25m). Điểm tiếp xúc luôn thấp hơn đỉnh thật của bóng; nếu đứng đất mà bóng thấp dưới mép lưới (&lt; 2.39m) sẽ đẩy/chuyền bổng an toàn thay vì đập. Tự phân biệt <em>Nhảy tại chỗ</em> với <em>Nhảy chạy đà</em> kèm trọng lượng cơ thể &amp; nhún tiếp đất.
                   </li>
                   <li>
                     <strong className="text-emerald-300">Đỡ Bước 1 &amp; Hất Chuyền 2 (Luật 2v2):</strong> Tự đổi <em>Đệm cẳng tay</em> (bóng &lt; 1.48m) hoặc <em>Búng trên đầu</em> (&ge; 1.48m). Nghiêm cấm 1 người chạm bóng 2 lần liên tiếp (Double Contact, trừ trường hợp vừa chắn bóng).
@@ -296,7 +296,7 @@ export const GameBookModal: React.FC<GameBookModalProps> = ({
                   • <strong>Bỏ nhỏ &amp; Lực đập trên cao:</strong> Bỏ nhỏ qua đầu tay chắn nếu hậu vệ đối thủ lùi sâu. Đập tiếp xúc càng cao trên 2.62m thì tốc độ càng lớn và xoáy topspin cắm dốc mạnh mẽ (chuẩn hóa lực chúi cho cả 2 sân).
                 </p>
                 <p>
-                  • <strong>Phản xạ &amp; Thể lực cân bằng:</strong> AI đọc bóng có độ trễ <code className="text-amber-300">55–210ms</code> + sai số nhẹ. Thể lực hồi liên tục trong trận (<code className="text-amber-300">2.6–13.5%/s</code>) và <strong>hồi từ 10% đến 18% sau mỗi pha bóng tỉ lệ thuận theo chỉ số Bền (Stamina)</strong> của từng AI.
+                  • <strong>Phản xạ &amp; Thể lực cân bằng:</strong> AI đọc bóng có độ trễ <code className="text-amber-300">55–210ms</code> + sai số nhẹ. Thể lực hồi liên tục trong trận (<code className="text-amber-300">2.6–13.5%/s</code>), <strong>hồi 10%–18% sau mỗi điểm theo chỉ số Bền</strong>, và nghỉ chuyển Set hồi mạnh <code className="text-amber-300">+40%</code> (tối thiểu <code className="text-amber-300">85%</code>).
                 </p>
               </div>
             </div>
@@ -305,16 +305,16 @@ export const GameBookModal: React.FC<GameBookModalProps> = ({
           {tab === 'rules' && (
             <div className="space-y-3">
               <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
-                <div className="mb-1 font-bold text-white">Thể thức 2 Hiệp · Chạm 8 Điểm</div>
+                <div className="mb-1 font-bold text-white">Thể thức 2 Hiệp · Chạm 8 Điểm &amp; Luân Phiên Giao Bóng</div>
                 <p>
-                  Mỗi hiệp đấu chạm <strong>8 điểm</strong> (cách biệt tối thiểu 2 điểm, tối đa 12 điểm). Thắng 2 hiệp chính giành chiến thắng; nếu hòa 1–1 sẽ tự động bước vào Hiệp 3 Quyết Thắng (Tie-break chạm 8 điểm, cách 2) để định đoạt kết quả.
+                  Mỗi hiệp đấu chạm <strong>8 điểm</strong> (cách biệt tối thiểu 2 điểm, tối đa 12 điểm). Thắng 2 hiệp chính giành chiến thắng; nếu hòa 1–1 sẽ tự động bước vào Hiệp 3 Quyết Thắng (Tie-break chạm 8 điểm, cách 2). Đội giao bóng đầu Set được luân phiên giữa Set 1 và Set 2 (Set 3 tung đồng xu ngẫu nhiên).
                 </p>
               </div>
 
               <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
-                <div className="mb-1 font-bold text-white">Giới Hạn 3 Chạm &amp; Luật Chống Chạm Kép (Double Contact)</div>
+                <div className="mb-1 font-bold text-white">Giới Hạn 3 Chạm, Bật Lưới &amp; Luật Chống Chạm Kép</div>
                 <p>
-                  Mỗi đội tối đa <strong>3 lần chạm bóng</strong> trước khi qua lưới. Một cầu thủ <strong>tuyệt đối không được chạm bóng 2 lần liên tiếp</strong> (Double Contact Fault). Ngoại lệ duy nhất: Pha Chắn bóng (Block) được tính là lần chạm thứ 1 và chính người vừa chắn vẫn có quyền chạm bóng tiếp theo.
+                  Mỗi đội tối đa <strong>3 lần chạm bóng</strong> trước khi qua lưới. Một cầu thủ <strong>tuyệt đối không được chạm bóng 2 lần liên tiếp</strong> (Double Contact Fault, trừ pha Chắn bóng được tính là chạm 1). Khi bóng bật ngược từ lưới (trừ giao bóng hoặc đã hết 3 chạm), đồng đội vẫn được phép lao vào cứu bóng.
                 </p>
               </div>
 

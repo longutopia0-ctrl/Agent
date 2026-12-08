@@ -48,30 +48,45 @@ export function rollAiArchetype(): AiArchetype {
   return AI_TIERS[1]; // default Có kinh nghiệm
 }
 
-export function rollTieredStat(tier: AiArchetype, isAttacker: boolean, statType: keyof PlayerStats): number {
-  let val = Math.floor(Math.random() * (tier.maxVal - tier.minVal + 1)) + tier.minVal;
+export function getTierIndex(tierName?: AiTier): number {
+  const idx = AI_TIERS.findIndex((t) => t.name === tierName);
+  return idx >= 0 ? idx : 1;
+}
 
-  // Role bias: Chủ công tối ưu lực tay & nhảy; Hậu vệ tối ưu thủ, sức bền & tốc độ
+export function rollTieredStat(
+  tier: AiArchetype,
+  isAttacker: boolean,
+  statType: keyof PlayerStats
+): number {
+  const u = Math.pow(Math.random(), 1.1);
+  let val = Math.round(tier.minVal + u * (tier.maxVal - tier.minVal));
+
+  // Role bias scaled for 1-90 range: Chủ công tối ưu lực tay & nhảy; Hậu vệ tối ưu thủ, sức bền, tốc độ & chuẩn xác
   if (isAttacker) {
     if (statType === 'power' || statType === 'jump') {
-      val = Math.min(90, val + Math.floor(Math.random() * 5) + 2);
-    } else if (statType === 'defense') {
-      val = Math.max(1, val - 3);
+      val += 6;
+    } else if (statType === 'defense' || statType === 'stamina') {
+      val -= 4;
     }
   } else {
     // Defender / Chuyền 2
-    if (statType === 'defense' || statType === 'stamina' || statType === 'speed' || statType === 'accuracy') {
-      val = Math.min(90, val + Math.floor(Math.random() * 5) + 2);
-    } else if (statType === 'power') {
-      val = Math.max(1, val - 4);
+    if (statType === 'defense' || statType === 'stamina') {
+      val += 6;
+    } else if (statType === 'speed' || statType === 'accuracy') {
+      val += 3;
+    } else if (statType === 'power' || statType === 'jump') {
+      val -= 4;
     }
   }
 
   return Math.max(1, Math.min(90, val));
 }
 
-export function randomizeMatchStats(preferredRole: 'attacker' | 'defender'): { stats: PlayerStats; tierName: AiTier } {
-  const tier = rollAiArchetype();
+export function randomizeMatchStats(
+  preferredRole: 'attacker' | 'defender',
+  tierOverride?: AiArchetype
+): { stats: PlayerStats; tierName: AiTier } {
+  const tier = tierOverride ?? rollAiArchetype();
   const isAttacker = preferredRole === 'attacker';
   return {
     tierName: tier.name,
@@ -84,6 +99,48 @@ export function randomizeMatchStats(preferredRole: 'attacker' | 'defender'): { s
       accuracy: rollTieredStat(tier, isAttacker, 'accuracy'),
     },
   };
+}
+
+export function randomizeBalancedMatchStats(
+  players: { team: 'A' | 'B'; preferredRole: 'attacker' | 'defender' }[]
+): { stats: PlayerStats; tierName: AiTier }[] {
+  const teamIndicesA = players
+    .map((p, idx) => (p.team === 'A' ? idx : -1))
+    .filter((idx) => idx >= 0);
+  const teamIndicesB = players
+    .map((p, idx) => (p.team === 'B' ? idx : -1))
+    .filter((idx) => idx >= 0);
+
+  const rolledTiers: AiArchetype[] = players.map(() => rollAiArchetype());
+  const avgTier = (indices: number[]) =>
+    indices.reduce((sum, idx) => sum + getTierIndex(rolledTiers[idx].name), 0) /
+    Math.max(1, indices.length);
+
+  const avgA = avgTier(teamIndicesA);
+  let attempts = 0;
+  while (Math.abs(avgA - avgTier(teamIndicesB)) > 1.0 && attempts < 40) {
+    for (const idx of teamIndicesB) {
+      rolledTiers[idx] = rollAiArchetype();
+    }
+    attempts++;
+  }
+
+  while (Math.abs(avgA - avgTier(teamIndicesB)) > 1.0) {
+    const avgB = avgTier(teamIndicesB);
+    for (const idx of teamIndicesB) {
+      const curIdx = getTierIndex(rolledTiers[idx].name);
+      if (avgB < avgA && curIdx < AI_TIERS.length - 1) {
+        rolledTiers[idx] = AI_TIERS[curIdx + 1];
+        break;
+      }
+      if (avgB > avgA && curIdx > 0) {
+        rolledTiers[idx] = AI_TIERS[curIdx - 1];
+        break;
+      }
+    }
+  }
+
+  return players.map((p, idx) => randomizeMatchStats(p.preferredRole, rolledTiers[idx]));
 }
 
 export const INITIAL_PLAYER_PROFILES: PlayerProfile[] = [

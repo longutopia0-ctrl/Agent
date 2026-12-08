@@ -8,7 +8,7 @@ import {
   MAX_SET_CAP,
   MAX_TOUCHES_PER_SIDE,
   POINTS_TO_WIN_SET,
-  randomizeMatchStats,
+  randomizeBalancedMatchStats,
 } from './constants';
 import {
   BallActionType,
@@ -211,11 +211,14 @@ export class VolleyballEngine {
   }
 
   private initPlayers(maxAniso: number): void {
-    this.players = INITIAL_PLAYER_PROFILES.map((p) => {
+    const balancedRoster = randomizeBalancedMatchStats(
+      INITIAL_PLAYER_PROFILES.map((p) => ({ team: p.team, preferredRole: p.preferredRole }))
+    );
+    this.players = INITIAL_PLAYER_PROFILES.map((p, idx) => {
       const side = p.team === 'A' ? -1 : 1;
       const startX = p.preferredRole === 'attacker' ? side * 2.6 : side * 5.3;
       const startZ = p.preferredRole === 'attacker' ? -1.6 : 1.6;
-      const res = randomizeMatchStats(p.preferredRole);
+      const res = balancedRoster[idx];
       const profile = {
         ...p,
         stats: res.stats,
@@ -256,6 +259,8 @@ export class VolleyballEngine {
         lastReadSignature: '',
         lastSpikeTargetX: 0,
         lastSpikeTargetZ: 0,
+        lastBlockSig: '',
+        shouldBlockThisAttack: false,
       };
     });
   }
@@ -321,16 +326,22 @@ export class VolleyballEngine {
     this.winnerTeam = null;
     this.peakSpeedMatch = 0;
 
-    // Randomize tier-based stats each match
-    for (const p of this.players) {
-      const res = randomizeMatchStats(p.profile.preferredRole);
+    // Randomize tier-based stats each match (balanced across teams)
+    const balancedRoster = randomizeBalancedMatchStats(
+      this.players.map((p) => ({
+        team: p.profile.team,
+        preferredRole: p.profile.preferredRole,
+      }))
+    );
+    this.players.forEach((p, idx) => {
+      const res = balancedRoster[idx];
       p.profile.stats = res.stats;
       p.profile.tierName = res.tierName;
       p.energy = 100;
       p.isExhausted = false;
       p.lastSpikeTargetX = 0;
       p.lastSpikeTargetZ = 0;
-    }
+    });
 
     this.prepareNextRally('Trận đấu mới · Giao bóng!');
   }
@@ -378,6 +389,8 @@ export class VolleyballEngine {
       p.readErrX = 0;
       p.readErrZ = 0;
       p.lastReadSignature = '';
+      p.lastBlockSig = '';
+      p.shouldBlockThisAttack = false;
       p.facingYaw = side < 0 ? Math.PI / 2 : -Math.PI / 2;
       if (p.isExhausted && p.energy >= 80) {
         p.isExhausted = false;
@@ -428,7 +441,7 @@ export class VolleyballEngine {
     // Stamina-scaled recovery for ALL 4 AIs after each point (10% to 18% based on individual stamina stat)
     for (const p of this.players) {
       const stamNorm = statNorm(p.profile.stats.stamina);
-      const pointBonus = 10.0 + stamNorm * 8.0; // 10% (at min stam 60) to 18% (at max stam 95)
+      const pointBonus = 10.0 + stamNorm * 8.0; // 10% (at min stam 1) to 18% (at max stam 90)
       p.energy = Math.min(100, p.energy + pointBonus);
       if (p.isExhausted && p.energy >= 28) {
         p.isExhausted = false;
@@ -443,6 +456,15 @@ export class VolleyballEngine {
         p.poseTimer = 1.3;
       }
     }
+
+    // Record the exact final impact frame before capturing highlight so replay shows the contact!
+    this.replay.recordFrame(
+      this.elapsed,
+      this.ball,
+      this.players,
+      this.netRippleAmp,
+      this.netRippleZ
+    );
 
     const scoreStr = `${this.scoreA} - ${this.scoreB}`;
     const clip = this.replay.captureHighlight(
@@ -553,14 +575,10 @@ export class VolleyballEngine {
       this.court.triggerNetRipple(evt.pos.z, evt.impactSpeed);
 
       const faultTeam = this.ball.lastTouchTeam || this.servingTeam;
-      const activeTouches = faultTeam === 'A' ? this.touchesA : this.touchesB;
+      const activeTouches = this.ball.lastTouchTeam === 'A' ? this.touchesA : this.touchesB;
       const isServeFault = this.ball.lastActionType === 'serve';
-      const isAttackNetFault =
-        this.ball.lastActionType === 'spike' ||
-        activeTouches >= MAX_TOUCHES_PER_SIDE ||
-        evt.type === 'net_mesh';
 
-      if (isServeFault || isAttackNetFault) {
+      if (isServeFault || activeTouches >= MAX_TOUCHES_PER_SIDE) {
         const winner: TeamId = faultTeam === 'A' ? 'B' : 'A';
         this.awardPoint(winner, isServeFault ? 'Phát bóng chạm lưới' : 'Lỗi bóng chạm lưới');
       }
@@ -596,7 +614,7 @@ export class VolleyballEngine {
       const isMonsterPowerSlam =
         inBounds &&
         this.ball.lastActionType === 'spike' &&
-        this.ball.lastStrikePowerStat >= 82 &&
+        this.ball.lastStrikePowerStat >= 62 &&
         this.peakSpeedThisRally >= 82;
 
       if (isMonsterPowerSlam) {
@@ -671,10 +689,10 @@ export class VolleyballEngine {
               rp.yaw,
               f.ballPos.y,
               horiz,
-              0,
+              rp.landingTimer ?? 0,
               rp.horizSpeed ?? 0,
               rp.velY ?? 0,
-              dt
+              dt * this.replay.playbackSpeed
             );
           }
         }
@@ -717,6 +735,15 @@ export class VolleyballEngine {
         this.setNumber++;
         this.scoreA = 0;
         this.scoreB = 0;
+
+        // Inter-set rest recovery: strong stamina boost (+40%, min 85%) and clear exhaustion
+        for (const p of this.players) {
+          p.energy = Math.min(100, Math.max(85, p.energy + 40));
+          p.isExhausted = false;
+          p.pose = 'idle';
+        }
+
+        // Alternate opening serve across sets (Set 2 opposite of Set 1, Set 3 coin-toss)
         this.servingTeam =
           this.setNumber === 2
             ? this.firstServerSet1 === 'A'
@@ -836,7 +863,7 @@ export class VolleyballEngine {
     // Update Ball 3D Mesh + Spin rotation
     this.court.ballMesh.position.set(this.ball.pos.x, this.ball.pos.y, this.ball.pos.z);
     if (this.ball.inPlay) {
-      this.court.ballMesh.rotation.z -= this.ball.spin.z * scaledDt * 0.45;
+      this.court.ballMesh.rotation.z += this.ball.spin.z * scaledDt * 0.45;
       this.court.ballMesh.rotation.x += this.ball.vel.z * scaledDt * 1.4;
       this.court.ballMesh.rotation.y += this.ball.vel.x * scaledDt * 1.1;
     }

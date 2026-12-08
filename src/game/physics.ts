@@ -108,12 +108,23 @@ export function stepBallPhysics(
         break;
       }
 
-      // Antenna collision (regardless of height, Math.abs(zCross) >= 4.0 - R)
-      if (absZ >= COURT_HALF_WIDTH - BALL_RADIUS && absZ <= COURT_HALF_WIDTH + 0.45 && yCross <= ANTENNA_TOP) {
-        ball.vel.x *= -0.45;
-        ball.vel.z *= -0.35;
-        ball.pos.x = prevX < 0 ? -BALL_RADIUS - 0.02 : BALL_RADIUS + 0.02;
-        onEvent({ type: 'antenna_fault', pos: { ...ball.pos }, impactSpeed: speed });
+      // Antenna collision & out-of-antenna crossing at any height (absZ >= 4.0 - R)
+      if (absZ >= COURT_HALF_WIDTH - BALL_RADIUS) {
+        if (
+          absZ <= COURT_HALF_WIDTH + BALL_RADIUS + 0.04 &&
+          yCross <= ANTENNA_TOP + BALL_RADIUS
+        ) {
+          ball.vel.x *= -0.45;
+          ball.vel.z *= -0.35;
+          ball.pos.x = prevX < 0 ? -BALL_RADIUS - 0.02 : BALL_RADIUS + 0.02;
+          onEvent({ type: 'antenna_fault', pos: { ...ball.pos }, impactSpeed: speed });
+          break;
+        }
+        onEvent({
+          type: 'antenna_fault',
+          pos: { x: 0, y: yCross, z: zCross },
+          impactSpeed: speed,
+        });
         break;
       }
 
@@ -142,8 +153,8 @@ export function stepBallPhysics(
               ball.isSpikeActive = false;
               onEvent({ type: 'net_tape_rebound', pos: { ...ball.pos }, impactSpeed: speed });
             }
-          } else if (yCross >= NET_BOTTOM && yCross < NET_HEIGHT - 0.06) {
-            // Net mesh: [1.43, 2.37]
+          } else if (yCross >= NET_BOTTOM - BALL_RADIUS && yCross < NET_HEIGHT - 0.06) {
+            // Net mesh: [1.43 - R, 2.37)
             ball.vel.x *= -0.24;
             ball.vel.y *= 0.48;
             ball.vel.z *= 0.65;
@@ -170,11 +181,15 @@ export function stepBallPhysics(
 
       // Smooth resting threshold for point_end rolling/stopping
       if (impactVy < 0.35) {
+        onEvent({ type: 'floor_hit', pos: { ...ball.pos }, impactSpeed: speed });
         ball.vel.y = 0;
+        ball.pos.y = BALL_RADIUS;
         ball.vel.x *= 0.5;
         ball.vel.z *= 0.5;
         ball.spin.x = 0;
         ball.spin.z = 0;
+        ball.isSpikeActive = false;
+        break;
       } else {
         // Continuous smooth interpolation for restitution based on impactVy
         // Ranges from 0.52 (soft) to 0.78 (heavy slam)
@@ -197,8 +212,9 @@ export function stepBallPhysics(
 
       if (impactVy < 0.35) {
         ball.vel.y = 0;
-        ball.vel.x *= 0.5;
-        ball.vel.z *= 0.5;
+        const rollDecay = Math.exp(-3.2 * subDt);
+        ball.vel.x *= rollDecay;
+        ball.vel.z *= rollDecay;
       } else {
         const restitution = Math.min(0.78, Math.max(0.52, 0.52 + (impactVy / 15.0) * 0.26));
         ball.vel.y = impactVy * restitution;
