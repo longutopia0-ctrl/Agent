@@ -30,7 +30,7 @@
 
 ---
 
-### 3. Luật Bóng Chuyền 2v2 Quốc Tế Đang Áp Dụng
+## 3. Luật Bóng Chuyền 2v2 Quốc Tế Đang Áp Dụng
 1. **Thể thức trận đấu**:
    - Đấu **2 hiệp chính** (thắng 1 hiệp khi đạt **8 điểm**, cách biệt tối thiểu **2 điểm**; ví dụ 8–6, 9–7, tối đa 12 điểm nếu kéo dài).
    - Nếu hòa **1–1** sau 2 hiệp chính → Tự động đấu **Hiệp Quyết Thắng (Set 3 Tie-break)** chạm 8 điểm (cách 2) để phân định thắng thua rõ ràng.
@@ -77,7 +77,7 @@ Xóa bỏ lối chỉ số tĩnh; cả 4 AI giờ có **hệ thống 4 cấp b�
   3. **Chuyên nghiệp (`pro`)**: Chỉ số dao động từ `51–70` (Tỷ lệ xuất hiện `25%`).
   4. **Thiên tài (`genius`)**: Chỉ số dao động từ `71–90` (Tỷ lệ xuất hiện `10%`).
   - **Phân phối chỉ số & Cân bằng 2 đội**: Dùng phân phối `Math.pow(u, 1.1)` tránh nén đáy tier, kết hợp cân bằng gacha đầu trận sao cho **chênh lệch trung bình cấp bậc giữa Team A và Team B không vượt quá 1 bậc**.
-  - **Ngưỡng kích hoạt theo thang `1–90`**: Nhảy phát bóng mở khóa khi `statNorm(power) >= 0.60` (tương đương `power >= 55`, nhóm Chuyên nghiệp & Thiên tài); đập bóng sấm sét (`isMonsterPowerSlam`) kích hoạt khi `lastStrikePowerStat >= 62` và tốc độ bóng `&ge; 82 km/h`.
+  - **Ngưỡng kích hoạt theo thang `1–90`**: Nhảy phát bóng mở khóa khi `statNorm(power) >= 0.60` (tương đương `power >= 55`, nhóm Chuyên nghiệp & Thiên tài); đập bóng sấm sét (`isMonsterPowerSlam`) kích hoạt khi `isSpikeActive`, `lastStrikePowerStat >= 62` và tốc độ chạm sàn thực tế `≥ 22.8 m/s` (`82 km/h`).
   - **Phân vai thiên hướng (Role Bias rõ rệt)**:
     + **Chủ công (`attacker` — #7 M. Khôi, #9 T. Kiệt)**: `power/jump +6`, `defense/stamina -4` (clamp `[1, 90]`). Giữ hàng trên (`|X| ~ 2.15m`), chắn lưới chính khi đối thủ tấn công (`|X| ~ 1.05m`); khi đồng đội hất bóng cao thì chạy đà nhảy đập uy lực trên cao (`2.95m–3.55m`).
     + **Hậu vệ · Chuyền 2 (`defender` — #12 H. Đăng, #3 G. Bảo)**: `defense/stamina +6`, `speed/accuracy +3`, `power/jump -4` (clamp `[1, 90]`). Giữ sân sau (`|X| ~ 5.05m`), đỡ bước 1 thấp gọn (`~1.48–1.56m`), lao lên hất banh cao chạm 2 (`~3.8–4.4m`), rồi lùi ngay về sân sau bọc lót.
@@ -106,16 +106,28 @@ Xóa bỏ lối chỉ số tĩnh; cả 4 AI giờ có **hệ thống 4 cấp b�
   - Mỗi snapshot nhân vật lưu đầy đủ: `x, y, z`, `yaw`, `pose`, `poseTimer`, `animPhase`, `landingTimer`, `horizSpeed`, `velY`, `diveDirX`, `diveDirZ`.
   - Nội suy đầy đủ `poseTimer`, `animPhase`, `landingTimer` và góc ngắn nhất `atan2(sin, cos)` cho `yaw`, đồng thời truyền `dt * playbackSpeed` vào `updateCharacterPose` để động tác khớp tay/chân và nhún tiếp đất mượt khớp đúng tốc độ slow-motion.
 - **Nhân vật 3D Đa Khớp Poly Cao, Vật Lý Cân Nặng & Nhảy Kép**: Nâng cấp lên hệ xương đầy đủ (`pelvis -> waist -> torso -> neck -> headGroup`, 4 khớp tay `clavicle -> arm -> forearm -> hand`, 3 khớp chân `thigh -> shin -> foot`) với hình khối poly mịn. Tách riêng 2 animation **Nhảy Tại Chỗ (`jump_windup`)** và **Nhảy Chạy Đà (`jump_approach`)**, cân bằng quán tính ngang trên không theo hệ số cân nặng (`getBodyWeightFactor`), lực cản khí động (`exp(-1.65*dt)`), và khóa biên giới hạn sân ngăn AI nhảy văng khỏi sân.
-- **Khán Giả 3D & Âm Thanh Phi Điện Tử (Web Audio Acoustics)**:
+- **Khán Giả 3D & Âm Thanh Thực Tế (`Web Audio DSP + Real Impact Sample`)**:
   - Hơn 120 khán giả 3D (`InstancedMesh`) trên khán đài Bắc/Nam.
-  - **Âm thanh khán giả**: Pink Noise qua bộ lọc Formant giọng người & vỗ tay tự nhiên.
-  - **Âm thanh gầm sàn 3 cấp độ (`playFloorBounce`)**: Gầm Nhỏ (`< 5.5 m/s`), Gầm Trung Bình (`5.5–10.8 m/s`), Gầm To (`>= 10.8 m/s` hoặc đập sấm sét), kết hợp xung da-sàn `16–25ms`, màng khí nén, hốc khí `950Hz` và phản âm nhà thi đấu.
+  - **Kiến trúc Master Bus, Stereo Pan & Arena Reverb**: Mọi SFX và ambient bed đi qua `masterGain -> DynamicsCompressorNode (-12dB, knee 18, ratio 6)` chống clipping/rè trên loa điện thoại (Honor X50), kèm `StereoPannerNode` (`[-0.72, 0.72]`) theo vị trí `ball.pos.x` và `ConvolverNode` tạo phản âm nhà thi đấu (~0.55s stereo decay).
+  - **Tách bạch âm thanh Tay chạm bóng vs Banh chạm sàn**:
+    + `playSpike` (tay đập bóng trên không): Xung vỗ da tay (`1750Hz` bandpass + highshelf + soft-clip), pop khoang khí nén (`205→68Hz`), cộng hưởng vỏ bóng (`280/460Hz`) và thump nhẹ khi đập mạnh (`≥ 82 km/h`). Các pha bỏ nhỏ (`action === 'spike' && !isSpikeActive`) phát âm thanh chạm ngón nhẹ (`playSet`).
+    + `playFloorBounce` (banh chạm sàn sân đấu theo `evt.impactSpeed` thực tế, đơn vị `m/s`):
+      - **Nảy cực nhẹ (`< 5.5 m/s`, `!forceLoud`)**: Chạm sàn gỗ nhẹ (`980Hz` + `145→78Hz`, `0.05s`), không phát mẫu, không gầm.
+      - **Chạm sàn nhẹ / Bỏ nhỏ / Nảy phụ sau điểm (`5.5–14.0 m/s` hoặc `!allowSample`)**: Âm nảy bóng gỗ rỗng riêng biệt (`820–1020Hz` + `168→74Hz`), **không phát file mẫu đập mạnh**, không có tiếng gầm để bóng rơi nhẹ nghe tự nhiên.
+      - **Đập sàn trung bình (`14.0–22.8 m/s`, `!forceLoud`)**: Phát ngẫu nhiên 1 trong 3 đoạn cắt chuẩn từ file mẫu thực tế (`/assets/aistudio/tieng_danh_bong_chuyen-www_tiengdong_com_dba729d0.mp3`) kết hợp cú đấm sàn gỗ (`142→48Hz`), cộng hưởng `175→72Hz` và `26%` reverb.
+      - **Đập sàn uy lực / Sấm sét (`forceLoud || ≥ 22.8 m/s`)**: File mẫu hạ pitch tăng sức nặng (`0.94→0.90` + `lowshelf +4.5dB`) + sub-boom sâu (`150→38Hz`, `0.34–0.42s`) + lớp gầm sàn gỗ ấm (`triangle` + `lowpassed sawtooth` `115→44Hz` qua soft-clipping) + sóng chấn động sàn (`340→95Hz`) + `42%` reverb.
+  - **Chống đè âm tại `awardPoint`**: Khi ghi điểm do bóng chạm sàn (`floor_hit`), còi trọng tài (`playWhistle`, trễ `0.24s`) và tiếng khán giả (`playTeamFanCheer`, trễ `0.28s`) nổ sau cú đập sàn để tiếng gầm vang lên trọn vẹn.
+  - **Âm thanh khán giả, còi & động tác**: Pink Noise + glottal hum (`145/195/255Hz`) qua bộ lọc đa Formant giọng người, tiếng vỗ tay/trống cổ vũ 2 đội, còi hạt đậu (`2780/2910Hz` FM+AM `36Hz`), trượt sàn (`Q=20` sneaker squeak + body slide), chắn đôi (`double-transient`) và lưới/băng trên/ăng-ten.
 
 ---
 
 ## 7. Ghi Chú Sửa Lỗi Quan Trọng (Context Memory)
+- **Phiên bản 4.1 · Nâng Cấp Âm Thanh Nhà Thi Đấu DSP, File Mẫu Va Chạm Sàn & Phân Loại Lực Chạm Thật**:
+  + Xây dựng Master Bus qua `DynamicsCompressorNode`, Stereo Panning (`StereoPannerNode`) và `ConvolverNode` (~0.55s) chống rè loa điện thoại.
+  + Tích hợp 3 lát cắt chuẩn từ `/assets/aistudio/tieng_danh_bong_chuyen-www_tiengdong_com_dba729d0.mp3` dành **riêng cho va chạm sàn lực trung bình & mạnh (`playFloorBounce`)**, tách bạch hoàn toàn với âm tay chạm bóng trên không (`playSpike` / `playSet` khi bỏ nhỏ).
+  + Sửa lỗi bóng chạm sàn nhẹ vẫn phát tiếng như đập lực trong `VolleyballEngine.ts` & `audio.ts`: loại bỏ `peakSpeedThisRally` khỏi `floor_hit`, dùng đúng tốc độ chạm sàn vật lý `evt.impactSpeed` + trạng thái `isSpikeActive`, tách nhánh chạm nhẹ/bỏ nhỏ/nảy phụ `< 14.0 m/s` thành tiếng nảy gỗ nhẹ riêng (không dùng file mẫu, không gầm), và thêm độ trễ `0.24s / 0.28s` cho còi & khán giả khi `floor_hit` để tránh đè âm.
 - **Phiên bản 4.0 · 4 Cấp Bậc AI (1–90), Swept-Check Chống Xuyên & Cân Bằng Thể Lực**:
-  + Tích hợp hệ số 4 cấp bậc đặc điểm AI: Tân binh (1–30, 25%), Có kinh nghiệm (31–50, 40%), Chuyên nghiệp (51–70, 25%), Thiên tài (71–90, 10%) với phân phối `Math.pow(u, 1.1)`, `roleBias` rõ rệt (`+6 / -4`) và cân bằng chênh lệch trung bình tier giữa 2 đội &le; 1 bậc.
+  + Tích hợp hệ số 4 cấp bậc đặc điểm AI: Tân binh (1–30, 25%), Có kinh nghiệm (31–50, 40%), Chuyên nghiệp (51–70, 25%), Thiên tài (71–90, 10%) với phân phối `Math.pow(u, 1.1)`, `roleBias` rõ rệt (`+6 / -4`) và cân bằng chênh lệch trung bình tier giữa 2 đội ≤ 1 bậc.
   + Chuẩn hóa công thức ánh xạ chỉ số: `statNorm = (val - 1) / 89` áp dụng đồng bộ toàn bộ Behavior Tree và Engine; mở khóa nhảy phát bóng ở `statNorm(power) >= 0.60` (`>= 55`) và đập sấm sét ở `lastStrikePowerStat >= 62`.
   + Cân bằng thể lực: Lượng hồi tại `awardPoint` tỷ lệ theo `stamina` từng AI (10%–18%) thay vì cộng cứng 30%; nghỉ giữa Set hồi mạnh `+40%` (tối thiểu `85%`) và luân phiên giao bóng đầu Set; hạ ngưỡng thoát nằm sân cạn lực xuống `28%` giúp AI nhanh chóng đứng dậy thi đấu, tốc độ và sức bật giảm dần theo độ mệt mà không bị bất tử.
   + Swept-check va chạm bóng 60Hz: Chống xuyên mặt phẳng lưới X = 0 (nội suy `t = -prevX / (currX - prevX)` bắt lỗi ngoài ăng-ten ở mọi độ cao/ngoài biên không bẻ ngược vận tốc vào không khí, vá vùng mù mép dưới lưới `NET_BOTTOM - R`, bắt lỗi chui lưới, va chạm lưới chuẩn bán kính R = 0.105m) và sàn Y = R (bảo đảm gọi `floor_hit` cả khi `impactVy < 0.35`, ma sát lăn theo `Math.exp(-3.2 * subDt)` và tiếp đất góc sân `dx² + dz² ≤ R²`).
@@ -135,14 +147,14 @@ Xóa bỏ lối chỉ số tĩnh; cả 4 AI giờ có **hệ thống 4 cấp b�
 - **Fix vị trí thanh thể lực HUD & cân bằng thể lực trâu 2x**: Gom cụm thể lực vào header trên cùng bên dưới bảng điểm với nhãn `ĐỘI LAM` (trái) / `ĐỘI ĐỎ` (phải) tránh trôi giữa sân; giảm ~50% mức tiêu hao thể lực toàn bộ động tác, bổ sung hồi phục liên tục theo thời gian thi đấu và hồi nhanh `+30%` cho cả 4 AI sau mỗi điểm kết thúc.
 - **Fix lỗi chủ công đi chậm như hết thể lực dù thể lực đầy**: Gỡ xung đột đảo slot Trước–Sau tại `touches === 1` (`tacticalPositionAction`) từng ép chủ công quay đầu lùi về `4.85m` đúng lúc chuyền 2 chuẩn bị tung bóng lên; sửa `spikeAttackSequence` giữ tư thế `idle` thủ thế sẵn sàng khi đã vào đúng điểm chờ thay vì lê bước chậm dưới `peakProbe`, nâng ngưỡng `moveToward` (`> 1.35 m/s` mới kích hoạt `run`) và scale biên độ sải tay/chân trong `characterRig` theo tốc độ chạy thực tế.
 - **Fix lỗi kẹt bộ đếm 3 lần chạm khiến AI đứng nhìn không nhận banh**: Trong `VolleyballEngine.onBallStrike`, trước đây chỉ reset `this.touchesA/B = 0` mà quên reset `bb.touchesA/B = 0`, khiến cuối frame dòng `this.touchesA/B = bb.touchesA/B` ghi đè lại số chạm cũ. Đã đồng bộ reset trực tiếp trên cả `bb` và engine khi chạm bóng, đồng thời xử lý cứu bóng chạm 3 thấp/trượt đưa thẳng qua lưới.
-- **Cải tiến đập trên cao, chuẩn 3 chạm, khóa thủ sân dưới & cân bằng không bất tử (v3.9)**: Xóa `getDynamicSlot` cũ, thay bằng `getRoleHomePosition` + khóa `isDesignatedChaser` không cho hậu vệ bỏ sân dưới chạy lên lưới khi đối thủ còn đang chuyền bước 1/2 bên sân họ; chỉ cho `attacker` chắn lưới (`blockSequence`), còn `defender` luôn giữ sân dưới, chỉ lao lên đỡ hoặc hỗ trợ hất bóng chạm 2 cho Chủ công rồi lùi ngay về `5.05m`. Giữ chuẩn 3 chạm, chỉ 2 chạm khi bóng bật cao &ge; 2.88m sát lưới.
+- **Cải tiến đập trên cao, chuẩn 3 chạm, khóa thủ sân dưới & cân bằng không bất tử (v3.9)**: Xóa `getDynamicSlot` cũ, thay bằng `getRoleHomePosition` + khóa `isDesignatedChaser` không cho hậu vệ bỏ sân dưới chạy lên lưới khi đối thủ còn đang chuyền bước 1/2 bên sân họ; chỉ cho `attacker` chắn lưới (`blockSequence`), còn `defender` luôn giữ sân dưới, chỉ lao lên đỡ hoặc hỗ trợ hất bóng chạm 2 cho Chủ công rồi lùi ngay về `5.05m`. Giữ chuẩn 3 chạm, chỉ 2 chạm khi bóng bật cao ≥ 2.88m sát lưới.
 
 ---
 
-## 7. Cấu Trúc Thư Mục Mã Nguồn
+## 8. Cấu Trúc Thư Mục Mã Nguồn
 - `/src/types/game.ts`: Kiểu dữ liệu trận đấu, AI, vật lý, replay.
 - `/src/game/constants.ts`: Hằng số sân chuẩn, vật lý, thông số 4 nhân vật AI.
-- `/src/game/audio.ts`: Bộ tổng hợp âm thanh Web Audio API.
+- `/src/game/audio.ts`: Bộ tổng hợp Web Audio DSP (Master Compressor, Convolver Reverb, Stereo Pan) + bộ phát mẫu va chạm sàn thực tế.
 - `/src/game/physics.ts`: Vật lý bóng (Magnus, drag, lưới, sân, va chạm).
 - `/src/game/behaviorTree.ts`: Cây hành vi 4 AI + chỉ số thể lực/sai số.
 - `/src/game/characterRig.ts`: Dựng hình poly chi tiết & hệ thống animation khớp xương.
@@ -152,3 +164,4 @@ Xóa bỏ lối chỉ số tĩnh; cả 4 AI giờ có **hệ thống 4 cấp b�
 - `/src/game/VolleyballEngine.ts`: Vòng lặp Three.js, trọng tài luật quốc tế, camera & state.
 - `/src/components/GameHUD.tsx`: HUD tối ưu Honor X50 (tốc độ bóng, tỉ số, điều khiển).
 - `/src/components/GameBookModal.tsx`: Modal Quyển Sách (phiên bản tính năng, luật, chỉ số AI).
+- `/public/assets/aistudio/tieng_danh_bong_chuyen-www_tiengdong_com_dba729d0.mp3`: File âm thanh mẫu va chạm bóng dùng cho cú đập chạm sàn trung bình/mạnh.

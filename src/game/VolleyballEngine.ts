@@ -416,7 +416,7 @@ export class VolleyballEngine {
     this.emitHud();
   }
 
-  private awardPoint(winner: TeamId, reason: string): void {
+  private awardPoint(winner: TeamId, reason: string, fromFloorImpact = false): void {
     if (this.phase === 'point_end' || this.phase === 'set_end' || this.phase === 'match_end') {
       return;
     }
@@ -482,6 +482,9 @@ export class VolleyballEngine {
       (this.scoreB >= POINTS_TO_WIN_SET && this.scoreB - this.scoreA >= 2) ||
       this.scoreB >= MAX_SET_CAP;
 
+    const whistleDelay = fromFloorImpact ? 0.24 : 0;
+    const cheerDelay = fromFloorImpact ? 0.28 : 0;
+
     if (setWonA || setWonB) {
       const setWinner: TeamId = setWonA ? 'A' : 'B';
       if (setWinner === 'A') this.setsWonA++;
@@ -494,12 +497,12 @@ export class VolleyballEngine {
         winner: setWinner,
       });
 
-      this.audio.playWhistle('set_win');
+      this.audio.playWhistle('set_win', whistleDelay);
       const isMatchFinal =
         this.setsWonA >= 2 ||
         this.setsWonB >= 2 ||
         (this.setNumber === 2 && this.setsWonA !== this.setsWonB);
-      this.audio.playTeamFanCheer(setWinner, isMatchFinal ? 'match_win' : 'set_win');
+      this.audio.playTeamFanCheer(setWinner, isMatchFinal ? 'match_win' : 'set_win', cheerDelay);
 
       if (isMatchFinal) {
         this.winnerTeam = this.setsWonA > this.setsWonB ? 'A' : 'B';
@@ -515,13 +518,13 @@ export class VolleyballEngine {
       this.phase = 'point_end';
       this.phaseTimer = 1.55;
       this.eventBanner = `${reason} · +1 ${winner === 'A' ? 'Lam Hải' : 'Hoàng Hôn'}`;
-      this.audio.playWhistle('point');
+      this.audio.playWhistle('point', whistleDelay);
       const isImpressive =
         this.peakSpeedThisRally >= 76 ||
         reason.includes('Đập') ||
         reason.includes('Chắn') ||
         reason.includes('Ace');
-      this.audio.playTeamFanCheer(winner, isImpressive ? 'impressive' : 'normal');
+      this.audio.playTeamFanCheer(winner, isImpressive ? 'impressive' : 'normal', cheerDelay);
 
       // Auto-trigger brief slow-mo replay on monster spikes (> 88 km/h)!
       if (clip && this.peakSpeedThisRally >= 88 && !this.replay.isPlaying) {
@@ -533,17 +536,19 @@ export class VolleyballEngine {
   }
 
   private handlePhysicsEvent = (evt: PhysicsEvent): void => {
+    const evtPanX = Math.max(-0.72, Math.min(0.72, evt.pos.x / 8.5));
+
     // Subsequent floor bounces & net touches AFTER point already ended: animate/sound realistically without re-scoring
     if (this.phase === 'point_end' || this.phase === 'set_end' || this.phase === 'match_end') {
       if (evt.type === 'floor_hit') {
         if (evt.impactSpeed > 1.15) {
-          this.audio.playFloorBounce(evt.impactSpeed);
+          this.audio.playFloorBounce(evt.impactSpeed, false, evtPanX, false);
         }
         if (evt.impactSpeed > 4.2) {
           this.vfx.spawnCourtDust(evt.pos.x, evt.pos.z, 7);
         }
       } else if (evt.type === 'net_mesh' || evt.type === 'net_tape_rebound' || evt.type === 'net_tape_cross') {
-        this.audio.playNetHit(evt.impactSpeed / 16);
+        this.audio.playNetHit(evt.impactSpeed / 16, evt.type !== 'net_mesh', evtPanX);
         this.court.triggerNetRipple(evt.pos.z, evt.impactSpeed);
       }
       return;
@@ -552,16 +557,16 @@ export class VolleyballEngine {
     // Safety: if serve toss accidentally hits floor during serving phase, fault & continue match
     if (this.phase === 'serving' && evt.type === 'floor_hit') {
       this.ball.hasBounced = true;
-      this.audio.playFloorBounce(evt.impactSpeed);
+      this.audio.playFloorBounce(evt.impactSpeed, false, evtPanX, false);
       const winner: TeamId = this.servingTeam === 'A' ? 'B' : 'A';
-      this.awardPoint(winner, 'Lỗi phát bóng');
+      this.awardPoint(winner, 'Lỗi phát bóng', true);
       return;
     }
 
     if (this.phase !== 'rally') return;
 
     if (evt.type === 'net_tape_cross') {
-      this.audio.playNetHit(evt.impactSpeed / 15);
+      this.audio.playNetHit(evt.impactSpeed / 15, true, evtPanX);
       this.netRippleAmp = Math.min(0.18, evt.impactSpeed * 0.012);
       this.netRippleZ = evt.pos.z;
       this.court.triggerNetRipple(evt.pos.z, evt.impactSpeed);
@@ -569,7 +574,7 @@ export class VolleyballEngine {
     }
 
     if (evt.type === 'net_mesh' || evt.type === 'net_tape_rebound') {
-      this.audio.playNetHit(evt.impactSpeed / 14);
+      this.audio.playNetHit(evt.impactSpeed / 14, evt.type !== 'net_mesh', evtPanX);
       this.netRippleAmp = Math.min(0.18, evt.impactSpeed * 0.012);
       this.netRippleZ = evt.pos.z;
       this.court.triggerNetRipple(evt.pos.z, evt.impactSpeed);
@@ -586,7 +591,7 @@ export class VolleyballEngine {
     }
 
     if (evt.type === 'antenna_fault') {
-      this.audio.playNetHit(1.0);
+      this.audio.playNetHit(1.0, true, evtPanX);
       const faultTeam = this.ball.lastTouchTeam || this.servingTeam;
       const winner: TeamId = faultTeam === 'A' ? 'B' : 'A';
       this.awardPoint(winner, 'Lỗi chạm ăng-ten');
@@ -594,7 +599,7 @@ export class VolleyballEngine {
     }
 
     if (evt.type === 'post_fault') {
-      this.audio.playNetHit(1.0);
+      this.audio.playNetHit(1.0, true, evtPanX);
       const faultTeam = this.ball.lastTouchTeam || this.servingTeam;
       const winner: TeamId = faultTeam === 'A' ? 'B' : 'A';
       this.awardPoint(winner, 'Lỗi chạm cột lưới');
@@ -611,22 +616,22 @@ export class VolleyballEngine {
     if (evt.type === 'floor_hit') {
       this.ball.hasBounced = true;
       const inBounds = isPointInCourt(evt.pos.x, evt.pos.z);
+      const trueImpactSpeed = evt.impactSpeed;
       const isMonsterPowerSlam =
         inBounds &&
         this.ball.lastActionType === 'spike' &&
+        this.ball.isSpikeActive &&
         this.ball.lastStrikePowerStat >= 62 &&
-        this.peakSpeedThisRally >= 82;
+        trueImpactSpeed >= 22.8;
+
+      this.audio.playFloorBounce(trueImpactSpeed, isMonsterPowerSlam, evtPanX, true);
 
       if (isMonsterPowerSlam) {
-        this.audio.playFloorBounce(Math.max(12.5, evt.impactSpeed), true);
         this.vfx.spawnSpikeImpact(evt.pos.x, 0.16, evt.pos.z, 98);
         this.vfx.spawnCourtDust(evt.pos.x, evt.pos.z, 26);
         this.cameraShake = 0.28;
-      } else {
-        this.audio.playFloorBounce(evt.impactSpeed, false);
-        if (evt.impactSpeed > 3.0) {
-          this.vfx.spawnCourtDust(evt.pos.x, evt.pos.z, 12);
-        }
+      } else if (evt.impactSpeed > 3.0) {
+        this.vfx.spawnCourtDust(evt.pos.x, evt.pos.z, 12);
       }
 
       if (inBounds) {
@@ -642,11 +647,11 @@ export class VolleyballEngine {
               : this.ball.lastActionType === 'block'
                 ? 'Chắn bóng ghi điểm!'
                 : 'Bóng chạm sân';
-        this.awardPoint(winner, reason);
+        this.awardPoint(winner, reason, true);
       } else {
         const lastTeam = this.ball.lastTouchTeam || this.servingTeam;
         const winner: TeamId = lastTeam === 'A' ? 'B' : 'A';
-        this.awardPoint(winner, 'Bóng ra ngoài');
+        this.awardPoint(winner, 'Bóng ra ngoài', true);
       }
     }
   };
@@ -786,8 +791,10 @@ export class VolleyballEngine {
         if (speedKmh > this.peakSpeedThisRally) this.peakSpeedThisRally = speedKmh;
         if (speedKmh > this.peakSpeedMatch) this.peakSpeedMatch = speedKmh;
 
-        if (action === 'spike' || (action === 'serve' && speedKmh > 68)) {
-          this.audio.playSpike(speedKmh);
+        const panX = Math.max(-0.72, Math.min(0.72, this.ball.pos.x / 8.5));
+
+        if ((action === 'spike' && this.ball.isSpikeActive) || (action === 'serve' && speedKmh > 68)) {
+          this.audio.playSpike(speedKmh, panX);
           this.vfx.spawnSpikeImpact(this.ball.pos.x, contactY, this.ball.pos.z, speedKmh);
           this.lastHighlightReason =
             action === 'serve' ? 'Ace Nhảy Phát Bóng' : `${player.profile.shortName} Đập Bóng`;
@@ -796,14 +803,14 @@ export class VolleyballEngine {
             this.audio.playCrowdOoh();
           }
         } else if (action === 'block') {
-          this.audio.playBlock();
+          this.audio.playBlock(panX);
           this.vfx.spawnSpikeImpact(this.ball.pos.x, contactY, this.ball.pos.z, 75);
           this.lastHighlightReason = `${player.profile.shortName} Chắn Lưới`;
           this.audio.playCrowdOoh();
-        } else if (action === 'set') {
-          this.audio.playSet();
+        } else if (action === 'set' || action === 'spike') {
+          this.audio.playSet(panX);
         } else {
-          this.audio.playBump(hardDeflect);
+          this.audio.playBump(hardDeflect, panX);
           if (hardDeflect) this.audio.playCrowdOoh();
         }
 
@@ -814,7 +821,8 @@ export class VolleyballEngine {
         }
       },
       onDiveStart: (player) => {
-        this.audio.playDiveSlide();
+        const panX = Math.max(-0.72, Math.min(0.72, player.pos.x / 8.5));
+        this.audio.playDiveSlide(panX);
         this.audio.playCrowdOoh();
         this.vfx.spawnCourtDust(player.pos.x, player.pos.z, 14);
       },

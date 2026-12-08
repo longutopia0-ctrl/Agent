@@ -102,8 +102,23 @@ export const GameBookModal: React.FC<GameBookModalProps> = ({
             <div className="space-y-4">
               <div className="space-y-1.5 border-b border-slate-800 pb-3">
                 <div className="flex items-center justify-between text-white">
-                  <span className="font-bold text-amber-300">Phiên bản 4.0 · 4 Cấp Bậc Đặc Điểm (Tân Binh → Thiên Tài), Swept-Check &amp; Cân Bằng Thể Lực</span>
+                  <span className="font-bold text-amber-300">Phiên bản 4.1 · Âm Thanh Nhà Thi Đấu DSP, File Mẫu Va Chạm Sàn &amp; Phân Tầng Lực Thật</span>
                   <span className="font-mono-num text-[11px] text-emerald-400 font-semibold">Hiện tại</span>
+                </div>
+                <p>
+                  <strong>Master Bus, Stereo Pan &amp; Reverb Nhà Thi Đấu:</strong> Toàn bộ hiệu ứng đi qua <code className="text-amber-300">DynamicsCompressorNode</code> chống rè/clipping trên loa điện thoại, <code className="text-amber-300">StereoPannerNode</code> theo vị trí bóng trên sân và <code className="text-amber-300">ConvolverNode</code> tạo vang nhà thi đấu tự nhiên (~0.55s).
+                </p>
+                <p>
+                  <strong>Tách Bạch Tay Đập Trên Không &amp; Banh Chạm Sàn:</strong> Tiếng tay chạm bóng (<code className="text-amber-300">playSpike</code> / <code className="text-amber-300">playSet</code> khi bỏ nhỏ) tách riêng hoàn toàn với tiếng banh chạm sàn (<code className="text-amber-300">playFloorBounce</code>). File âm thanh mẫu thực tế chỉ kích hoạt cho các pha đập sàn trung bình (<code className="text-amber-300">14.0–22.8 m/s</code>) và đập sấm sét (<code className="text-amber-300">&ge; 22.8 m/s</code> kèm sub-boom sâu, lớp gầm sàn gỗ, sóng chấn động &amp; reverb 42%).
+                </p>
+                <p>
+                  <strong>Phân Loại Lực Thật &amp; Độ Trễ Còi Trọng Tài:</strong> Dựa đúng tốc độ va chạm sàn thực (<code className="text-amber-300">evt.impactSpeed</code>) và trạng thái <code className="text-amber-300">isSpikeActive</code> để mọi pha bóng rơi nhẹ, bỏ nhỏ hay nảy phụ (<code className="text-amber-300">&lt; 14.0 m/s</code>) chỉ phát tiếng nảy gỗ nhẹ riêng biệt; đồng thời trễ còi <code className="text-amber-300">0.24s</code> và tiếng khán giả <code className="text-amber-300">0.28s</code> sau khi bóng chạm sàn để tiếng gầm vang lên trọn vẹn.
+                </p>
+              </div>
+
+              <div className="space-y-1.5 border-b border-slate-800 pb-3">
+                <div className="flex items-center justify-between text-white">
+                  <span className="font-bold text-sky-300">Phiên bản 4.0 · 4 Cấp Bậc Đặc Điểm (Tân Binh → Thiên Tài), Swept-Check &amp; Cân Bằng Thể Lực</span>
                 </div>
                 <p>
                   <strong>4 Cấp bậc AI &amp; Cân bằng 2 đội (Thang 1–90):</strong> Tân binh (1–30, 25%), Có kinh nghiệm (31–50, 40%), Chuyên nghiệp (51–70, 25%), Thiên tài (71–90, 10%) với phân phối <code className="text-amber-300">u^1.1</code> và ràng buộc chênh lệch trung bình giữa 2 đội &le; 1 bậc. Phân vai rõ rệt (Chủ công <code className="text-amber-300">+6 Lực/Nhảy</code>; Hậu vệ <code className="text-amber-300">+6 Thủ/Bền</code>), mở khóa nhảy phát bóng từ Lực &ge; 55 và đập sấm sét từ &ge; 62.
