@@ -115,8 +115,8 @@ function jumpFactor(player: PlayerRuntime): number {
   return 0.78 + (player.energy / 100) * 0.22;
 }
 
-function statNorm(val: number): number {
-  return Math.max(0, Math.min(1, (val - 60) / 35));
+export function statNorm(val: number): number {
+  return Math.max(0, Math.min(1, (val - 1) / 89));
 }
 
 function getMaxRunSpeed(player: PlayerRuntime): number {
@@ -493,7 +493,7 @@ const exhaustionRecoveryNode = new Sequence([
     const recRate = 19.0 + statNorm(p.profile.stats.stamina) * 6.5;
     p.energy = Math.min(100, p.energy + recRate * bb.dt);
 
-    if (p.energy >= 88) {
+    if (p.energy >= 28) {
       p.isExhausted = false;
       p.pose = 'idle';
       p.lastBehavior = 'Hồi sức! Đứng dậy thi đấu';

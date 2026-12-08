@@ -102,8 +102,23 @@ export const GameBookModal: React.FC<GameBookModalProps> = ({
             <div className="space-y-4">
               <div className="space-y-1.5 border-b border-slate-800 pb-3">
                 <div className="flex items-center justify-between text-white">
-                  <span className="font-bold text-amber-300">Phiên bản 3.9 · Chuẩn 3 Chạm, Thủ Sâu &amp; Chủ Công Lực Khủng</span>
-                  <span className="font-mono-num text-[11px] text-slate-400">Hiện tại</span>
+                  <span className="font-bold text-amber-300">Phiên bản 4.0 · 4 Cấp Bậc Đặc Điểm (Tân Binh → Thiên Tài), Swept-Check &amp; Cân Bằng Thể Lực</span>
+                  <span className="font-mono-num text-[11px] text-emerald-400 font-semibold">Hiện tại</span>
+                </div>
+                <p>
+                  <strong>4 Cấp bậc AI ngẫu nhiên độc lập:</strong> Tân binh (1–30, 25%), Có kinh nghiệm (31–50, 40%), Chuyên nghiệp (51–70, 25%), Thiên tài (71–90, 10%). Chỉ số &ge; 80 đạt đẳng cấp siêu sao. Phân vai thông minh (Chủ công ưu tiên Lực tay &amp; Nhảy cao; Hậu vệ ưu tiên Thủ, Sức bền, Tốc độ, Chuẩn xác).
+                </p>
+                <p>
+                  <strong>Cân bằng thể lực:</strong> Hồi phục sau mỗi điểm (<code className="text-amber-300">awardPoint</code>) tỷ lệ thuận theo chỉ số <em>stamina</em> (<code className="text-amber-300">10%–18%</code>) thay vì cộng cứng 30%. Ngưỡng đứng dậy khi cạn lực (0%) giảm xuống <code className="text-amber-300">28%</code> (thay vì 88%) giúp AI không bị chấp người quá lâu, tốc độ và sức bật giảm dần theo độ mệt mà không bất tử.
+                </p>
+                <p>
+                  <strong>Vật lý Swept-Check &amp; Luật 2v2:</strong> Chống xuyên lưới <code className="text-amber-300">X = 0</code> và sàn <code className="text-amber-300">Y = R</code> (R = 0.105m), bắt lỗi ngoài ăng-ten ở mọi độ cao (<code className="text-amber-300">|Z| &ge; 4.0 - R</code>), chui dưới lưới (<code className="text-amber-300">Y + R &lt; 1.43m</code>), góc sân chuẩn tròn (<code className="text-amber-300">dx&sup2; + dz&sup2; &le; R&sup2;</code>), chuẩn hóa lực Magnus topspin chúi bóng cho cả 2 sân và cấm chạm 2 lần liên tiếp (Double Contact, trừ sau pha Chắn bóng). Replay Ring Buffer 260 frames đồng bộ chính xác 100% tư thế chuyển động.
+                </p>
+              </div>
+
+              <div className="space-y-1.5 border-b border-slate-800 pb-3">
+                <div className="flex items-center justify-between text-white">
+                  <span className="font-bold text-sky-300">Phiên bản 3.9 · Chuẩn 3 Chạm, Thủ Sâu &amp; Chủ Công Lực Khủng</span>
                 </div>
                 <p>
                   <strong>Chủ công</strong> (#7, #9) sở hữu lực tay &amp; sức bật khủng ưu tiên hàng trên chắn lưới và nhảy cao đập bóng; <strong>Hậu vệ · Chuyền 2</strong> (#12, #3) sở hữu thủ &amp; tốc độ cao chuyên giữ sân dưới, tuyệt đối không bỏ vị trí lao lên khi bóng chưa qua lưới, chỉ chạy lên khi cần đỡ/hất bóng chạm 2 cho chủ công đập rồi quay ngay về vị trí thủ sâu. Giữ chuẩn 3 chạm (chỉ 2 chạm khi bóng bật cao &ge; 2.88m sát lưới) với chỉ số cân bằng giữa 2 đội.
@@ -220,18 +235,21 @@ export const GameBookModal: React.FC<GameBookModalProps> = ({
 
               {/* Role Anchors & Anti-Abandonment */}
               <div className="rounded-xl border border-slate-800 bg-slate-900/75 p-3 space-y-2">
-                <div className="font-bold text-white">1. Vai Trò &amp; Vị Trí Neo 2 Tuyến (4 AI)</div>
+                <div className="font-bold text-white">1. Vai Trò, 4 Cấp Bậc &amp; Vị Trí Neo 2 Tuyến</div>
                 <div className="space-y-1.5">
                   <p>
-                    <strong className="text-sky-300">Chủ công (#7 M. Khôi, #9 T. Kiệt)</strong> — <em>Lực 86 · Nhảy 84 · Tốc 76 · Thủ 69 · Chuẩn 76</em>:
-                    Neo hàng trên tại <code className="text-amber-300">2.15m</code>. Khi đối thủ chuyền bóng tiến lên <code className="text-amber-300">1.05m</code> trực chắn lưới; khi đội nhà vừa đỡ bước 1 lùi nhẹ về <code className="text-amber-300">2.55m</code> lấy đà chờ bóng hất cao để nhảy đập. Nếu Hậu vệ bất ngờ lên đập bóng cao trước mặt (&lt; 3.35m) thì Chủ công lùi <code className="text-amber-300">4.85m</code> bọc lót.
+                    <strong className="text-amber-300">4 Cấp Bậc AI Độc Lập:</strong> Mỗi trận/hiệp 4 AI được phân ngẫu nhiên vào: <strong>Tân binh (1–30, 25%)</strong>, <strong>Có kinh nghiệm (31–50, 40%)</strong>, <strong>Chuyên nghiệp (51–70, 25%)</strong>, hoặc <strong>Thiên tài (71–90, 10%)</strong> với 3 điểm nổi bật, chỉ số &ge; 80 thể hiện uy lực siêu sao.
                   </p>
                   <p>
-                    <strong className="text-emerald-300">Hậu vệ · Chuyền 2 (#12 H. Đăng, #3 G. Bảo)</strong> — <em>Thủ 86 · Tốc 82 · Bền 82 · Lực 70 · Chuẩn 78</em>:
-                    Neo sân dưới tại <code className="text-amber-300">5.05m</code> (lùi sâu tới <code className="text-amber-300">5.35–5.75m</code> khi đối thủ bật nhảy đập). Cấm chạy lên lưới khi đối thủ đang chuyền 1–2 bên sân họ; chỉ chạy lên khi cần đỡ bước 1 hoặc hất chạm 2, và sau khi bóng chạm 2 lập tức lùi ngay về <code className="text-amber-300">5.05m</code> thủ sâu.
+                    <strong className="text-sky-300">Chủ công (#7 M. Khôi, #9 T. Kiệt)</strong> — <em>Thiên hướng Lực tay &amp; Sức bật nhảy</em>:
+                    Neo hàng trên tại <code className="text-amber-300">2.15m</code>. Khi đối thủ chuyền bóng tiến lên <code className="text-amber-300">1.05m</code> trực chắn lưới; khi đội nhà vừa đỡ bước 1 lùi nhẹ về <code className="text-amber-300">2.55m</code> lấy đà chờ bóng hất cao để nhảy đập uy lực.
+                  </p>
+                  <p>
+                    <strong className="text-emerald-300">Hậu vệ · Chuyền 2 (#12 H. Đăng, #3 G. Bảo)</strong> — <em>Thiên hướng Thủ, Bền bỉ, Tốc độ &amp; Chuẩn xác</em>:
+                    Neo sân dưới tại <code className="text-amber-300">5.05m</code> (lùi sâu <code className="text-amber-300">5.35–5.75m</code> khi đối thủ bật nhảy đập). Cấm chạy lên lưới khi đối thủ đang chuyền 1–2 bên sân họ; chỉ dâng lên khi cần đỡ bước 1 hoặc hất chạm 2, sau đó lùi ngay về sân dưới thủ sâu.
                   </p>
                   <p className="text-[11px] text-slate-400">
-                    * Chống chồng người: Nếu 2 AI đồng đội tiến lại gần nhau &lt; 1.15m sẽ tự tách ngang sang 2 cánh.
+                    * Chống chồng người: Nếu 2 AI đồng đội tiến lại gần nhau &lt; 1.15m sẽ tự động tách ngang sang 2 cánh.
                   </p>
                 </div>
               </div>
@@ -241,29 +259,29 @@ export const GameBookModal: React.FC<GameBookModalProps> = ({
                 <div className="font-bold text-white">2. Thứ Tự Ưu Tiên Cây Hành Vi (Từ Cao Xuống Thấp)</div>
                 <ol className="list-decimal space-y-1.5 pl-4">
                   <li>
-                    <strong className="text-rose-300">Nằm hồi kiệt sức:</strong> Khi thể lực &le; 1.5% → gục nằm sân hồi <code className="text-amber-300">19–25.5%/s</code> tới khi đạt &ge; 88% mới đứng dậy.
+                    <strong className="text-rose-300">Nằm hồi kiệt sức:</strong> Khi thể lực &le; 1.5% → gục nằm sân hồi <code className="text-amber-300">19–25.5%/s</code>, đạt ngưỡng <code className="text-amber-300">&ge; 28%</code> là đứng dậy tiếp tục thi đấu (không bị nằm quá lâu), tốc độ &amp; sức bật giảm mượt theo thể lực.
                   </li>
                   <li>
-                    <strong className="text-white">Giao bóng (cuối sân 8.38m):</strong> 52% <em>Nhảy phát uy lực</em> (nếu Lực &ge; 80 &amp; Thể lực &gt; 52%), 18% hoặc khi đối thủ kiệt sức chọn <em>Ném bổng sâu</em>, còn lại <em>Phát nổi</em>. Nhắm vào đối thủ yếu thể lực hoặc khoảng trống, sai số theo chỉ số <em>Chuẩn</em>.
+                    <strong className="text-white">Giao bóng (cuối sân 8.38m):</strong> 52% <em>Nhảy phát uy lực</em> (nếu Lực &ge; 80 &amp; Thể lực &gt; 52%), 18% hoặc khi đối thủ kiệt sức chọn <em>Ném bổng sâu</em>, còn lại <em>Phát nổi</em>. Nhắm vào khoảng trống, sai số tỉ lệ nghịch với chỉ số <em>Chuẩn</em>.
                   </li>
                   <li>
-                    <strong className="text-amber-300">Trượt cứu bóng nguy cấp:</strong> Chỉ kích hoạt khi bóng thấp &lt; 2.45m, cách người <code className="text-amber-300">1.98–3.55m</code> và <strong>chạy thường không kịp</strong> (thời gian rơi 0.10–0.72s, thể lực &gt; 14%). Hao mạnh <strong>8.5 thể lực</strong>; bóng gần trong tầm chạy thì tuyệt đối không trượt mà bước tới búng nhẹ.
+                    <strong className="text-amber-300">Trượt cứu bóng nguy cấp:</strong> Chỉ kích hoạt khi bóng thấp &lt; 2.45m, cách người <code className="text-amber-300">1.98–3.55m</code> và <strong>chạy thường không kịp</strong> (<code className="text-amber-300">dist &gt; runnableReach + 0.16m</code>, thể lực &gt; 14%). Hao mạnh <strong>8.5 thể lực</strong>; bóng gần trong tầm chân sẽ búng nhẹ tiết kiệm lực.
                   </li>
                   <li>
-                    <strong className="text-sky-300">Chắn lưới (Chỉ Chủ công):</strong> Đứng tại <code className="text-amber-300">0.58m</code> khi đối thủ đã chạm &ge; 2 bên sân họ (&lt; 4.4m). Bật <em>Nhảy tại chỗ</em> với tỷ lệ đọc nhịp <code className="text-amber-300">54–88%</code> theo Thủ: có thể <em>Chắn ghi điểm (Stuff)</em> hoặc <em>Chắn chạm hãm lực (Soft)</em> tính là chạm 1.
+                    <strong className="text-sky-300">Chắn lưới (Chỉ Chủ công):</strong> Đứng tại <code className="text-amber-300">0.58m</code> khi đối thủ đã chạm &ge; 2 bên sân họ (&lt; 4.4m). Bật <em>Nhảy tại chỗ</em> đọc nhịp theo chỉ số Thủ: có thể <em>Chắn ghi điểm (Stuff)</em> hoặc <em>Chắn chạm hãm lực (Soft)</em> tính là chạm 1.
                   </li>
                   <li>
-                    <strong className="text-amber-300">Đập bóng (Chạm 3 hoặc Chạm 2 siêu cao):</strong> Bắt buộc đánh 3 chạm; chỉ cho phép đập ngay chạm 2 nếu chạm 1 bật cực cao &ge; 2.88m sát lưới (&lt; 1.25m) và AI đứng gần &lt; 1.15m. Tự phân biệt <em>Nhảy tại chỗ</em> với <em>Nhảy chạy đà</em> kèm trọng lượng cơ thể chống văng khỏi sân. Nếu bóng chạm 3 quá thấp (&lt; 1.72m khi đứng đất) sẽ đánh cứu an toàn qua lưới.
+                    <strong className="text-amber-300">Đập bóng (Chạm 3 hoặc Chạm 2 siêu cao):</strong> Bắt buộc 3 chạm; chỉ đập ngay chạm 2 nếu chạm 1 bật cao &ge; 2.88m sát lưới (&lt; 1.25m). Tự phân biệt <em>Nhảy tại chỗ</em> với <em>Nhảy chạy đà</em> kèm trọng lượng cơ thể chống văng sân. Nếu bóng chạm 3 thấp sẽ đánh cứu an toàn qua lưới.
                   </li>
                   <li>
-                    <strong className="text-emerald-300">Đỡ Bước 1 &amp; Hất Chuyền 2:</strong> Tự đổi <em>Đệm cẳng tay</em> (bóng &lt; 1.48m) hoặc <em>Búng trên đầu</em> (&ge; 1.48m), tự nhảy tại chỗ nếu bóng bổng 2.32–3.6m.
+                    <strong className="text-emerald-300">Đỡ Bước 1 &amp; Hất Chuyền 2 (Luật 2v2):</strong> Tự đổi <em>Đệm cẳng tay</em> (bóng &lt; 1.48m) hoặc <em>Búng trên đầu</em> (&ge; 1.48m). Nghiêm cấm 1 người chạm bóng 2 lần liên tiếp (Double Contact, trừ trường hợp vừa chắn bóng).
                     <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-slate-300">
-                      <li><strong>Chạm 1:</strong> Đỡ thấp nhẹ (~1.48–1.56m) về khu giữa sân (2.55–2.68m). Nếu bị đập &ge; 84 km/h vượt chỉ số Thủ ở xa người có xác suất <em>tưng banh văng</em> (tối đa 46%).</li>
-                      <li><strong>Chạm 2:</strong> Hất banh cao vòng cung (~3.8–4.4m vượt lưới 2.43m, đích đến 3.08–3.24m tại 1.32m) cho Chủ công chạy đà đập trên cao.</li>
+                      <li><strong>Chạm 1:</strong> Đỡ nhẹ (~1.48–1.56m) về trung lộ. Khi đối thủ đập uy lực &ge; 84 km/h áp đảo chỉ số Thủ có xác suất bị tưng banh vỡ khiên (tối đa 46%).</li>
+                      <li><strong>Chạm 2:</strong> Hất banh cao vòng cung (~3.8–4.4m vượt đỉnh lưới 2.43m) cho Chủ công chạy đà đập trên cao.</li>
                     </ul>
                   </li>
                   <li>
-                    <strong className="text-slate-200">Phân công &amp; Giữ đội hình:</strong> Chạm 1 bóng sâu (&ge; 2.45m) ưu tiên Hậu vệ, bóng ngắn (&lt; 2.15m) ưu tiên Chủ công; phạt 0.24s nếu đồng đội đang nhảy chắn để người kia bọc lót. Không bóng bên sân → giữ chặt 1 Trên – 1 Dưới.
+                    <strong className="text-slate-200">Phân công &amp; Giữ đội hình:</strong> Chạm 1 bóng sâu ưu tiên Hậu vệ, bóng ngắn ưu tiên Chủ công; phạt trễ 0.24s nếu đồng đội đang nhảy chắn để người kia bọc lót. Hết pha bóng lập tức về vị trí neo 1 Trên – 1 Dưới.
                   </li>
                 </ol>
               </div>
@@ -272,13 +290,13 @@ export const GameBookModal: React.FC<GameBookModalProps> = ({
               <div className="rounded-xl border border-slate-800 bg-slate-900/75 p-3 space-y-1.5">
                 <div className="font-bold text-white">3. Trí Tuệ Tấn Công, Đọc Hướng &amp; Thể Lực</div>
                 <p>
-                  • <strong>Chọn điểm đập (7–11 vùng):</strong> Chấm điểm theo khoảng trống xa 2 đối thủ, đối thủ đang trượt/kiệt sức, <strong>góc khuất sau hướng mắt nhìn (facingYaw)</strong> và phạt nặng nếu đối thủ cùng bỏ sân sau (&lt; 4.35m → đánh sâu 6.95m). Tự phạt để <strong>tránh spam lặp 1 góc chết</strong> và tăng độ lệch hình chuông (có thể chệch biên/dư lực ra ngoài) theo chỉ số <em>Chuẩn</em> + độ mệt.
+                  • <strong>Chọn điểm đập (7–11 vùng):</strong> Chấm điểm theo khoảng trống xa 2 đối thủ, đối thủ kiệt sức, <strong>góc khuất sau hướng mắt nhìn (facingYaw)</strong> và phạt nặng nếu đối thủ cùng bỏ sân sau. Tự động chống spam lặp 1 góc chết và rải sai số hình chuông theo chỉ số <em>Chuẩn</em> + độ mệt.
                 </p>
                 <p>
-                  • <strong>Bỏ nhỏ &amp; Lực đập trên cao:</strong> Tỷ lệ 34% bỏ nhỏ qua đầu tay chắn nếu hậu vệ đối thủ đứng lùi (&gt; 4.2m). Tiếp xúc càng cao trên 2.62m lực đập càng nhanh và xoáy topspin cắm dốc mạnh hơn.
+                  • <strong>Bỏ nhỏ &amp; Lực đập trên cao:</strong> Bỏ nhỏ qua đầu tay chắn nếu hậu vệ đối thủ lùi sâu. Đập tiếp xúc càng cao trên 2.62m thì tốc độ càng lớn và xoáy topspin cắm dốc mạnh mẽ (chuẩn hóa lực chúi cho cả 2 sân).
                 </p>
                 <p>
-                  • <strong>Phản xạ &amp; Thể lực:</strong> AI đọc bóng đối thủ có độ trễ <code className="text-amber-300">55–210ms</code> + sai số nhẹ khi bóng nhanh hoặc giao nổi. Thể lực hồi liên tục trong trận (<code className="text-amber-300">2.6–13.5%/s</code>) và <strong>hồi nhanh +30% cho cả 4 AI sau mỗi điểm</strong>.
+                  • <strong>Phản xạ &amp; Thể lực cân bằng:</strong> AI đọc bóng có độ trễ <code className="text-amber-300">55–210ms</code> + sai số nhẹ. Thể lực hồi liên tục trong trận (<code className="text-amber-300">2.6–13.5%/s</code>) và <strong>hồi từ 10% đến 18% sau mỗi pha bóng tỉ lệ thuận theo chỉ số Bền (Stamina)</strong> của từng AI.
                 </p>
               </div>
             </div>
@@ -289,31 +307,36 @@ export const GameBookModal: React.FC<GameBookModalProps> = ({
               <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
                 <div className="mb-1 font-bold text-white">Thể thức 2 Hiệp · Chạm 8 Điểm</div>
                 <p>
-                  Mỗi hiệp đấu chạm <strong>8 điểm</strong> (cách biệt tối thiểu 2 điểm, tối đa 12 điểm). Thắng 2 hiệp chính giành chiến thắng; nếu hòa 1–1 sẽ đấu thêm Hiệp 3 quyết thắng.
+                  Mỗi hiệp đấu chạm <strong>8 điểm</strong> (cách biệt tối thiểu 2 điểm, tối đa 12 điểm). Thắng 2 hiệp chính giành chiến thắng; nếu hòa 1–1 sẽ tự động bước vào Hiệp 3 Quyết Thắng (Tie-break chạm 8 điểm, cách 2) để định đoạt kết quả.
                 </p>
               </div>
 
               <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
-                <div className="mb-1 font-bold text-white">Giới Hạn 3 Chạm Chuẩn 2v2 Quốc Tế</div>
+                <div className="mb-1 font-bold text-white">Giới Hạn 3 Chạm &amp; Luật Chống Chạm Kép (Double Contact)</div>
                 <p>
-                  Mỗi đội tối đa <strong>3 lần chạm bóng</strong>. Theo luật FIVB 2v2, pha chắn lưới (Block) được tính là lần chạm thứ 1 và người chắn vẫn được chạm bóng lần kế tiếp.
+                  Mỗi đội tối đa <strong>3 lần chạm bóng</strong> trước khi qua lưới. Một cầu thủ <strong>tuyệt đối không được chạm bóng 2 lần liên tiếp</strong> (Double Contact Fault). Ngoại lệ duy nhất: Pha Chắn bóng (Block) được tính là lần chạm thứ 1 và chính người vừa chắn vẫn có quyền chạm bóng tiếp theo.
                 </p>
               </div>
 
               <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
-                <div className="mb-1 font-bold text-white">Kích Thước Sân & Lưới Tiêu Chuẩn</div>
+                <div className="mb-1 font-bold text-white">Kích Thước Sân &amp; Kiểm Tra Chống Xuyên Swept-Check</div>
                 <p>
-                  Sân dài <strong>16m × 8m</strong>, lưới cao <strong>2.43m</strong>, hai ăng-ten giới hạn tại biên <strong>±4.0m</strong>. Bóng chạm vạch biên được tính TRONG sân; chạm ăng-ten, cột lưới, chui dưới lưới hoặc ra ngoài đều tính lỗi mất điểm.
+                  Sân chuẩn <strong>16m × 8m</strong>, lưới cao <strong>2.43m</strong>, ăng-ten giới hạn biên <strong>&plusmn;4.0m</strong>. Thuật toán Swept-Check 60Hz nội suy đường bay:
                 </p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-slate-300">
+                  <li><strong>Lỗi Ăng-ten ở mọi độ cao:</strong> Bóng cắt mặt phẳng lưới X = 0 mà <code className="text-amber-300">|Z| &ge; 4.0 - R</code> (kể cả bay cao trên đỉnh ăng-ten) đều tính lỗi ra ngoài.</li>
+                  <li><strong>Lỗi chui dưới lưới:</strong> Bóng qua lưới ở độ cao <code className="text-amber-300">Y + R &lt; 1.43m</code> bị xử lỗi ngay lập tức.</li>
+                  <li><strong>Tiếp đất góc sân:</strong> Khoảng cách từ tâm bóng đến 4 góc sân thỏa mãn <code className="text-amber-300">dx&sup2; + dz&sup2; &le; R&sup2;</code> (R = 0.105m) được tính TRONG sân.</li>
+                </ul>
               </div>
             </div>
           )}
 
           {tab === 'ai_stats' && (
             <div className="space-y-3">
-              <div className="flex items-center justify-between text-[11px] text-slate-400">
-                <span>Chỉ số dao động cân bằng mỗi trận</span>
-                <span className="font-mono-num">Max Speed: {hud.peakSpeedKmh} km/h</span>
+              <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between text-[11px] text-slate-400">
+                <span>4 Cấp bậc (Tân binh 1–30 · Kinh nghiệm 31–50 · Chuyên nghiệp 51–70 · Thiên tài 71–90)</span>
+                <span className="font-mono-num text-amber-300">Tốc độ kỷ lục: {hud.peakSpeedKmh} km/h</span>
               </div>
               {hud.players.map((p) => (
                 <div
@@ -321,7 +344,7 @@ export const GameBookModal: React.FC<GameBookModalProps> = ({
                   className="rounded-xl border border-slate-800 bg-slate-900/75 p-3"
                 >
                   <div className="mb-2 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <span
                         className={`h-2.5 w-2.5 rounded-sm ${
                           p.team === 'A' ? 'bg-sky-400' : 'bg-rose-500'
@@ -330,6 +353,21 @@ export const GameBookModal: React.FC<GameBookModalProps> = ({
                       <span className="font-bold text-white">
                         #{p.number} {p.shortName}
                       </span>
+                      {p.tierName && (
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${
+                            p.tierName === 'Thiên tài'
+                              ? 'border border-amber-400/60 bg-amber-500/20 text-amber-300 shadow-sm shadow-amber-500/20'
+                              : p.tierName === 'Chuyên nghiệp'
+                                ? 'border border-emerald-400/50 bg-emerald-500/20 text-emerald-300'
+                                : p.tierName === 'Có kinh nghiệm'
+                                  ? 'border border-sky-400/50 bg-sky-500/20 text-sky-300'
+                                  : 'border border-slate-600 bg-slate-800 text-slate-300'
+                          }`}
+                        >
+                          {p.tierName}
+                        </span>
+                      )}
                       <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
                         {p.number === 7 || p.number === 9 ? 'Chủ công' : 'Hậu vệ · Chuyền 2'}
                       </span>

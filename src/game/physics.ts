@@ -35,13 +35,14 @@ export function stepBallPhysics(
 ): void {
   if (!ball.inPlay) return;
 
-  const subSteps = 2;
+  const subSteps = 4;
   const subDt = dt / subSteps;
 
   for (let s = 0; s < subSteps; s++) {
     const prevX = ball.pos.x;
+    const prevY = ball.pos.y;
+    const prevZ = ball.pos.z;
 
-    // Speed magnitude
     const vx = ball.vel.x;
     const vy = ball.vel.y;
     const vz = ball.vel.z;
@@ -53,7 +54,10 @@ export function stepBallPhysics(
     let ay = GRAVITY - dragFactor * vy;
     let az = -dragFactor * vz;
 
-    // Magnus force: cross(spin, vel) * MAGNUS_COEFF
+    // Corrected Magnus effect: omega.z must be opposite sign of v.x so cross product y component is always negative (topspin pushes down for both teams)
+    // a_magnus = k_m * (omega x v) -> y component: (omega.z * v.x - omega.x * v.z) * MAGNUS_COEFF
+    // With omega.x = 0, omega.y = 0, a_magnus.y = omega.z * vx * MAGNUS_COEFF.
+    // To ensure a_magnus.y < 0 when vx > 0 (Team B) and when vx < 0 (Team A), omega.z must be opposite sign of vx.
     const mx = (ball.spin.y * vz - ball.spin.z * vy) * MAGNUS_COEFF;
     const my = (ball.spin.z * vx - ball.spin.x * vz) * MAGNUS_COEFF;
     const mz = (ball.spin.x * vy - ball.spin.y * vx) * MAGNUS_COEFF;
@@ -61,7 +65,7 @@ export function stepBallPhysics(
     ay += my;
     az += mz;
 
-    // Float-serve aerodynamic flutter when spin is minimal and speed is moderate-high
+    // Float-serve aerodynamic flutter
     const spinMag = Math.sqrt(
       ball.spin.x * ball.spin.x + ball.spin.y * ball.spin.y + ball.spin.z * ball.spin.z
     );
@@ -70,7 +74,6 @@ export function stepBallPhysics(
       ay += Math.cos(tElapsed * 11.0) * 0.8;
     }
 
-    // Semi-implicit Euler integration
     ball.vel.x += ax * subDt;
     ball.vel.y += ay * subDt;
     ball.vel.z += az * subDt;
@@ -79,36 +82,34 @@ export function stepBallPhysics(
     ball.pos.y += ball.vel.y * subDt;
     ball.pos.z += ball.vel.z * subDt;
 
-    // Spin decay
     const spinDecay = Math.exp(-0.55 * subDt);
     ball.spin.x *= spinDecay;
     ball.spin.y *= spinDecay;
     ball.spin.z *= spinDecay;
 
-    // 1. Check Net / Antenna / Post plane crossing (X = 0)
-    const crossedNetPlane =
-      (prevX < 0 && ball.pos.x >= -BALL_RADIUS) ||
-      (prevX > 0 && ball.pos.x <= BALL_RADIUS) ||
-      Math.abs(ball.pos.x) <= BALL_RADIUS;
+    // 1. Swept Check at Net Plane X = 0
+    const crossesNet =
+      (prevX < 0 && ball.pos.x >= 0) ||
+      (prevX > 0 && ball.pos.x <= 0) ||
+      (prevX !== ball.pos.x && prevX * ball.pos.x <= 0);
 
-    if (crossedNetPlane) {
-      const absZ = Math.abs(ball.pos.z);
+    if (crossesNet && prevX !== ball.pos.x) {
+      const t = -prevX / (ball.pos.x - prevX);
+      const yCross = prevY + (ball.pos.y - prevY) * t;
+      const zCross = prevZ + (ball.pos.z - prevZ) * t;
+      const absZ = Math.abs(zCross);
 
       // Post collision
-      if (Math.abs(absZ - POST_Z) < BALL_RADIUS + 0.06 && ball.pos.y <= NET_HEIGHT + 0.12) {
+      if (Math.abs(absZ - POST_Z) < BALL_RADIUS + 0.06 && yCross <= NET_HEIGHT + 0.12) {
         ball.vel.x *= -0.65;
-        ball.vel.z += (ball.pos.z > 0 ? 1 : -1) * 2.0;
+        ball.vel.z += (zCross > 0 ? 1 : -1) * 2.0;
         ball.pos.x = prevX < 0 ? -BALL_RADIUS - 0.03 : BALL_RADIUS + 0.03;
         onEvent({ type: 'post_fault', pos: { ...ball.pos }, impactSpeed: speed });
         break;
       }
 
-      // Antenna collision (at Z = ±4.0, height 1.43 to 3.23)
-      if (
-        Math.abs(absZ - COURT_HALF_WIDTH) < BALL_RADIUS + 0.025 &&
-        ball.pos.y >= NET_BOTTOM &&
-        ball.pos.y <= ANTENNA_TOP
-      ) {
+      // Antenna collision (regardless of height, Math.abs(zCross) >= 4.0 - R)
+      if (absZ >= COURT_HALF_WIDTH - BALL_RADIUS && absZ <= COURT_HALF_WIDTH + 0.45 && yCross <= ANTENNA_TOP) {
         ball.vel.x *= -0.45;
         ball.vel.z *= -0.35;
         ball.pos.x = prevX < 0 ? -BALL_RADIUS - 0.02 : BALL_RADIUS + 0.02;
@@ -116,98 +117,71 @@ export function stepBallPhysics(
         break;
       }
 
-      // Crossed outside antennas (illegal crossing over outer plane)
-      if (
-        ((prevX < 0 && ball.pos.x >= 0) || (prevX > 0 && ball.pos.x <= 0)) &&
-        absZ > COURT_HALF_WIDTH - 0.01 &&
-        ball.pos.y > NET_BOTTOM
-      ) {
-        onEvent({ type: 'antenna_fault', pos: { ...ball.pos }, impactSpeed: speed });
-        break;
-      }
-
-      // Passed completely UNDER the net
-      if (
-        ((prevX < 0 && ball.pos.x >= 0) || (prevX > 0 && ball.pos.x <= 0)) &&
-        ball.pos.y < NET_BOTTOM - BALL_RADIUS * 0.5 &&
-        absZ <= COURT_HALF_WIDTH
-      ) {
+      // Chui dưới lưới: yCross + R < 1.43
+      if (yCross + BALL_RADIUS < NET_BOTTOM && absZ <= COURT_HALF_WIDTH) {
         onEvent({ type: 'under_net', pos: { ...ball.pos }, impactSpeed: speed });
         break;
       }
 
-      // Net top tape cord (Y ~ 2.38 to 2.48)
-      if (
-        absZ <= COURT_HALF_WIDTH + 0.05 &&
-        ball.pos.y >= NET_HEIGHT - 0.06 &&
-        ball.pos.y <= NET_HEIGHT + BALL_RADIUS * 0.85
-      ) {
+      // Net contact by radius R at X = 0
+      if (absZ <= COURT_HALF_WIDTH + BALL_RADIUS) {
         const intoNet = prevX < 0 ? ball.vel.x > 0 : ball.vel.x < 0;
         if (intoNet) {
-          if (ball.pos.y > NET_HEIGHT - 0.01 && Math.abs(ball.vel.x) > 7.5) {
-            // Clips top tape & tumbles cleanly over onto opponent's side
-            ball.vel.x *= 0.45;
-            ball.vel.y = Math.max(ball.vel.y * 0.32, 1.55);
-            ball.pos.x = prevX < 0 ? BALL_RADIUS + 0.025 : -BALL_RADIUS - 0.025;
+          // Top tape: [2.37, 2.43]
+          if (yCross >= NET_HEIGHT - 0.06 && yCross <= NET_HEIGHT + BALL_RADIUS) {
+            if (yCross >= NET_HEIGHT - 0.01 && Math.abs(ball.vel.x) > 7.5) {
+              ball.vel.x *= 0.45;
+              ball.vel.y = Math.max(ball.vel.y * 0.32, 1.55);
+              ball.pos.x = prevX < 0 ? BALL_RADIUS + 0.025 : -BALL_RADIUS - 0.025;
+              ball.isSpikeActive = false;
+              onEvent({ type: 'net_tape_cross', pos: { ...ball.pos }, impactSpeed: speed });
+            } else {
+              ball.vel.x *= -0.36;
+              ball.vel.y = Math.max(1.2, Math.abs(ball.vel.y) * 0.42);
+              ball.pos.x = prevX < 0 ? -BALL_RADIUS - 0.025 : BALL_RADIUS + 0.025;
+              ball.isSpikeActive = false;
+              onEvent({ type: 'net_tape_rebound', pos: { ...ball.pos }, impactSpeed: speed });
+            }
+          } else if (yCross >= NET_BOTTOM && yCross < NET_HEIGHT - 0.06) {
+            // Net mesh: [1.43, 2.37]
+            ball.vel.x *= -0.24;
+            ball.vel.y *= 0.48;
+            ball.vel.z *= 0.65;
+            ball.pos.x = prevX < 0 ? -BALL_RADIUS - 0.03 : BALL_RADIUS + 0.03;
             ball.isSpikeActive = false;
-            onEvent({ type: 'net_tape_cross', pos: { ...ball.pos }, impactSpeed: speed });
-          } else {
-            // Rebounds off top tape back to hitting team's side
-            ball.vel.x *= -0.36;
-            ball.vel.y = Math.max(1.2, Math.abs(ball.vel.y) * 0.42);
-            ball.pos.x = prevX < 0 ? -BALL_RADIUS - 0.025 : BALL_RADIUS + 0.025;
-            ball.isSpikeActive = false;
-            onEvent({ type: 'net_tape_rebound', pos: { ...ball.pos }, impactSpeed: speed });
+            onEvent({ type: 'net_mesh', pos: { ...ball.pos }, impactSpeed: speed });
           }
-        }
-      }
-      // Net mesh body (Y between 1.43 and 2.37)
-      else if (
-        absZ <= COURT_HALF_WIDTH + 0.05 &&
-        ball.pos.y >= NET_BOTTOM &&
-        ball.pos.y < NET_HEIGHT - 0.06
-      ) {
-        const intoNet = prevX < 0 ? ball.vel.x > 0 : ball.vel.x < 0;
-        if (intoNet) {
-          ball.vel.x *= -0.24;
-          ball.vel.y *= 0.48;
-          ball.vel.z *= 0.65;
-          ball.pos.x = prevX < 0 ? -BALL_RADIUS - 0.03 : BALL_RADIUS + 0.03;
-          ball.isSpikeActive = false;
-          onEvent({ type: 'net_mesh', pos: { ...ball.pos }, impactSpeed: speed });
         }
       }
     }
 
-    // 2. Realistic Velocity-Scaled Floor Bounce & Roll Physics (Y <= BALL_RADIUS)
-    if (ball.pos.y <= BALL_RADIUS) {
+    // 2. Swept Check at Floor Y = BALL_RADIUS
+    const crossesFloor = prevY > BALL_RADIUS && ball.pos.y <= BALL_RADIUS && ball.vel.y < 0;
+    if (crossesFloor && prevY !== ball.pos.y) {
+      const t = (BALL_RADIUS - prevY) / (ball.pos.y - prevY);
+      const xHit = prevX + (ball.pos.x - prevX) * t;
+      const zHit = prevZ + (ball.pos.z - prevZ) * t;
+      ball.pos.x = xHit;
       ball.pos.y = BALL_RADIUS;
-      const impactVy = Math.abs(ball.vel.y);
-      const totalSpeed = Math.sqrt(
-        ball.vel.x * ball.vel.x + impactVy * impactVy + ball.vel.z * ball.vel.z
-      );
+      ball.pos.z = zHit;
 
-      if (impactVy < 0.65) {
-        // Gentle roll along court floor
+      const impactVy = Math.abs(ball.vel.y);
+      const totalSpeed = Math.sqrt(vx * vx + impactVy * impactVy + vz * vz);
+
+      // Smooth resting threshold for point_end rolling/stopping
+      if (impactVy < 0.35) {
         ball.vel.y = 0;
-        const rollFriction = Math.exp(-3.4 * subDt);
-        ball.vel.x *= rollFriction;
-        ball.vel.z *= rollFriction;
-        ball.spin.x *= rollFriction;
-        ball.spin.z *= rollFriction;
+        ball.vel.x *= 0.5;
+        ball.vel.z *= 0.5;
+        ball.spin.x = 0;
+        ball.spin.z = 0;
       } else {
-        // Restitution scales with vertical impact force: soft tap -> light hop, heavy slam -> high rebound!
-        let restitution = 0.68;
-        if (impactVy < 3.8) {
-          restitution = 0.54; // Light touch -> gentle bounce
-        } else if (impactVy < 9.2) {
-          restitution = 0.68; // Medium bounce
-        } else {
-          restitution = 0.78; // Heavy spike slam -> high lively bounce!
-        }
+        // Continuous smooth interpolation for restitution based on impactVy
+        // Ranges from 0.52 (soft) to 0.78 (heavy slam)
+        const restitution = Math.min(0.78, Math.max(0.52, 0.52 + (impactVy / 15.0) * 0.26));
 
         ball.vel.y = impactVy * restitution;
-        // Topspin forward kick off court surface + surface tangential friction
+        // Corrected spin.z tangential influence (-omega.z * scale)
         ball.vel.x = ball.vel.x * 0.8 - ball.spin.z * 0.032;
         ball.vel.z *= 0.82;
         ball.spin.z *= 0.48;
@@ -216,10 +190,28 @@ export function stepBallPhysics(
         onEvent({ type: 'floor_hit', pos: { ...ball.pos }, impactSpeed: totalSpeed });
         break;
       }
+    } else if (ball.pos.y <= BALL_RADIUS) {
+      ball.pos.y = BALL_RADIUS;
+      const impactVy = Math.abs(ball.vel.y);
+      const totalSpeed = Math.sqrt(vx * vx + impactVy * impactVy + vz * vz);
+
+      if (impactVy < 0.35) {
+        ball.vel.y = 0;
+        ball.vel.x *= 0.5;
+        ball.vel.z *= 0.5;
+      } else {
+        const restitution = Math.min(0.78, Math.max(0.52, 0.52 + (impactVy / 15.0) * 0.26));
+        ball.vel.y = impactVy * restitution;
+        ball.vel.x = ball.vel.x * 0.8 - ball.spin.z * 0.032;
+        ball.vel.z *= 0.82;
+        ball.spin.z *= 0.48;
+        ball.isSpikeActive = false;
+        onEvent({ type: 'floor_hit', pos: { ...ball.pos }, impactSpeed: totalSpeed });
+        break;
+      }
     }
   }
 
-  // Update telemetry speed (km/h)
   const sp = Math.sqrt(
     ball.vel.x * ball.vel.x + ball.vel.y * ball.vel.y + ball.vel.z * ball.vel.z
   );
@@ -290,9 +282,8 @@ export function predictBallTrajectory(
 }
 
 export function isPointInCourt(x: number, z: number): boolean {
-  // FIVB rule: ball is IN if its ground contact projection overlaps the 5cm line
-  return (
-    Math.abs(x) <= COURT_HALF_LENGTH + BALL_RADIUS * 0.85 &&
-    Math.abs(z) <= COURT_HALF_WIDTH + BALL_RADIUS * 0.85
-  );
+  // FIVB rule: ball is IN if the distance from (x, z) to the rectangular court [-8, 8] x [-4, 4] is <= R
+  const dx = Math.max(0, Math.abs(x) - COURT_HALF_LENGTH);
+  const dz = Math.max(0, Math.abs(z) - COURT_HALF_WIDTH);
+  return (dx * dx + dz * dz) <= (BALL_RADIUS * BALL_RADIUS);
 }

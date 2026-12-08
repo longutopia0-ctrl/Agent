@@ -1,3 +1,5 @@
+import { AiTier } from '../game/constants';
+
 export type TeamId = 'A' | 'B';
 
 export type PoseType =
@@ -59,6 +61,7 @@ export interface PlayerProfile {
   jerseyAccent: string;
   baseStats: PlayerStats;
   stats: PlayerStats;
+  tierName?: AiTier;
 }
 
 export interface PlayerRuntime {
@@ -161,6 +164,7 @@ export interface PlayerHudInfo {
   isExhausted: boolean;
   lastBehavior: string;
   stats: PlayerStats;
+  tierName?: AiTier;
 }
 
 export interface HudSnapshot {

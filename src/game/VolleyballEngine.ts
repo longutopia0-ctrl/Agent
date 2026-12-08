@@ -21,7 +21,7 @@ import {
   TeamId,
 } from '../types/game';
 import { VolleyballAudio } from './audio';
-import { MatchBlackboard, tickPlayerAI } from './behaviorTree';
+import { MatchBlackboard, statNorm, tickPlayerAI } from './behaviorTree';
 import {
   ArticulatedCharacter,
   buildArticulatedCharacter,
@@ -215,9 +215,11 @@ export class VolleyballEngine {
       const side = p.team === 'A' ? -1 : 1;
       const startX = p.preferredRole === 'attacker' ? side * 2.6 : side * 5.3;
       const startZ = p.preferredRole === 'attacker' ? -1.6 : 1.6;
+      const res = randomizeMatchStats(p.preferredRole);
       const profile = {
         ...p,
-        stats: randomizeMatchStats(p.baseStats),
+        stats: res.stats,
+        tierName: res.tierName,
       };
       const rig = buildArticulatedCharacter(profile, maxAniso);
       rig.root.position.set(startX, 0, startZ);
@@ -319,9 +321,11 @@ export class VolleyballEngine {
     this.winnerTeam = null;
     this.peakSpeedMatch = 0;
 
-    // Randomize slightly balanced stats each match so matches stay unpredictable
+    // Randomize tier-based stats each match
     for (const p of this.players) {
-      p.profile.stats = randomizeMatchStats(p.profile.baseStats);
+      const res = randomizeMatchStats(p.profile.preferredRole);
+      p.profile.stats = res.stats;
+      p.profile.tierName = res.tierName;
       p.energy = 100;
       p.isExhausted = false;
       p.lastSpikeTargetX = 0;
@@ -421,10 +425,12 @@ export class VolleyballEngine {
     this.cheerTeam = winner;
     this.cheerTimer = 2.1;
 
-    // Quick +30% stamina recovery for ALL 4 AIs after each point to sustain match intensity
+    // Stamina-scaled recovery for ALL 4 AIs after each point (10% to 18% based on individual stamina stat)
     for (const p of this.players) {
-      p.energy = Math.min(100, p.energy + 30.0);
-      if (p.isExhausted && p.energy >= 80) {
+      const stamNorm = statNorm(p.profile.stats.stamina);
+      const pointBonus = 10.0 + stamNorm * 8.0; // 10% (at min stam 60) to 18% (at max stam 95)
+      p.energy = Math.min(100, p.energy + pointBonus);
+      if (p.isExhausted && p.energy >= 28) {
         p.isExhausted = false;
         p.pose = 'idle';
       }
@@ -961,6 +967,7 @@ export class VolleyballEngine {
         isExhausted: p.isExhausted,
         lastBehavior: p.lastBehavior,
         stats: p.profile.stats,
+        tierName: p.profile.tierName,
       })),
     });
   }

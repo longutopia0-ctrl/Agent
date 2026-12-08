@@ -22,28 +22,67 @@ export const POINTS_TO_WIN_SET = 8;
 export const MAX_SET_CAP = 12;
 export const MAX_TOUCHES_PER_SIDE = 3;
 
-// Authentic match-day form variance with rarity scaling:
-// - Normal baseline sits in balanced range (accuracy averages <= 80 across all 4 AIs).
-// - Higher rolls above normal cap toward 95 become progressively rarer across all stats.
-function rollStatWithRarity(base: number, normalCap: number): number {
-  const triangularJitter = Math.round((Math.random() + Math.random() - 1) * 6); // -6 to +6
-  const normalVal = Math.max(60, Math.min(normalCap, base + triangularJitter));
-  // Rare peak form surge (only ~11% chance, steeper curve as it climbs toward 95)
-  if (Math.random() < 0.11 && normalVal >= normalCap - 5) {
-    const surge = Math.round(Math.pow(Math.random(), 2.6) * (95 - normalCap));
-    return Math.min(95, normalCap + Math.max(1, surge));
-  }
-  return normalVal;
+export type AiTier = 'Tân binh' | 'Có kinh nghiệm' | 'Chuyên nghiệp' | 'Thiên tài';
+
+export interface AiArchetype {
+  name: AiTier;
+  minVal: number;
+  maxVal: number;
+  weight: number;
 }
 
-export function randomizeMatchStats(base: PlayerStats): PlayerStats {
+export const AI_TIERS: AiArchetype[] = [
+  { name: 'Tân binh', minVal: 1, maxVal: 30, weight: 0.25 },
+  { name: 'Có kinh nghiệm', minVal: 31, maxVal: 50, weight: 0.40 },
+  { name: 'Chuyên nghiệp', minVal: 51, maxVal: 70, weight: 0.25 },
+  { name: 'Thiên tài', minVal: 71, maxVal: 90, weight: 0.10 },
+];
+
+export function rollAiArchetype(): AiArchetype {
+  const r = Math.random();
+  let cumulative = 0;
+  for (const tier of AI_TIERS) {
+    cumulative += tier.weight;
+    if (r <= cumulative) return tier;
+  }
+  return AI_TIERS[1]; // default Có kinh nghiệm
+}
+
+export function rollTieredStat(tier: AiArchetype, isAttacker: boolean, statType: keyof PlayerStats): number {
+  let val = Math.floor(Math.random() * (tier.maxVal - tier.minVal + 1)) + tier.minVal;
+
+  // Role bias: Chủ công tối ưu lực tay & nhảy; Hậu vệ tối ưu thủ, sức bền & tốc độ
+  if (isAttacker) {
+    if (statType === 'power' || statType === 'jump') {
+      val = Math.min(90, val + Math.floor(Math.random() * 5) + 2);
+    } else if (statType === 'defense') {
+      val = Math.max(1, val - 3);
+    }
+  } else {
+    // Defender / Chuyền 2
+    if (statType === 'defense' || statType === 'stamina' || statType === 'speed' || statType === 'accuracy') {
+      val = Math.min(90, val + Math.floor(Math.random() * 5) + 2);
+    } else if (statType === 'power') {
+      val = Math.max(1, val - 4);
+    }
+  }
+
+  return Math.max(1, Math.min(90, val));
+}
+
+export function randomizeMatchStats(preferredRole: 'attacker' | 'defender'): { stats: PlayerStats; tierName: AiTier } {
+  const tier = rollAiArchetype();
+  const isAttacker = preferredRole === 'attacker';
   return {
-    power: rollStatWithRarity(base.power, 88),
-    jump: rollStatWithRarity(base.jump, 85),
-    speed: rollStatWithRarity(base.speed, 84),
-    stamina: rollStatWithRarity(base.stamina, 84),
-    defense: rollStatWithRarity(base.defense, 87),
-    accuracy: rollStatWithRarity(base.accuracy, 80),
+    tierName: tier.name,
+    stats: {
+      power: rollTieredStat(tier, isAttacker, 'power'),
+      jump: rollTieredStat(tier, isAttacker, 'jump'),
+      speed: rollTieredStat(tier, isAttacker, 'speed'),
+      stamina: rollTieredStat(tier, isAttacker, 'stamina'),
+      defense: rollTieredStat(tier, isAttacker, 'defense'),
+      accuracy: rollTieredStat(tier, isAttacker, 'accuracy'),
+    },
   };
 }
 
